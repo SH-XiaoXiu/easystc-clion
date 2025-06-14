@@ -9,7 +9,6 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.plaf.basic.BasicSplitPaneDivider;
-import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.*;
 import java.awt.event.*;
 import java.nio.charset.StandardCharsets;
@@ -110,90 +109,45 @@ public class SerialTerminalPanel {
         sendPanel.add(sendScroll, BorderLayout.CENTER);
         sendPanel.add(buttonPanel, BorderLayout.SOUTH);
 
-        // 分隔接收/发送区域（纵向分割条，细腻优雅仿IDEA）
-        JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, receiveScroll, sendPanel);
-        splitPane.setResizeWeight(0.85);
-        splitPane.setDividerSize(8);  // 给拖拽预留空间，绘制线条只有2px宽度
+        // 用卡片面板包裹接收区和发送区
+        CardPanel receiveCard = new CardPanel(new BorderLayout());
+        receiveCard.add(receiveScroll, BorderLayout.CENTER);
 
-        // 自定义分割条UI，模仿IntelliJ纵向分割条风格
-        splitPane.setUI(new BasicSplitPaneUI() {
+        CardPanel sendCard = new CardPanel(new BorderLayout());
+        sendCard.add(sendPanel, BorderLayout.CENTER);
+
+        // 纵向分割，设置分割线细且透明，风格简约优雅
+        JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, receiveCard, sendCard);
+        splitPane.setResizeWeight(0.85);
+        splitPane.setDividerSize(4);
+        splitPane.setBorder(null);
+        splitPane.setBackground(JBColor.background());
+        splitPane.setForeground(JBColor.background());
+        // 让分割线颜色与背景相近，隐形但可拖动
+        splitPane.setDividerLocation((int) (panel.getHeight() * 0.85));
+        // 自定义分割线组件
+        splitPane.setUI(new javax.swing.plaf.basic.BasicSplitPaneUI() {
             @Override
             public BasicSplitPaneDivider createDefaultDivider() {
                 return new BasicSplitPaneDivider(this) {
-                    private final Color normalColor = new JBColor(new Color(0xE0E0E0), new Color(0x3C3F41));
-                    private final Color hoverColor = new JBColor(new Color(0xA0A0A0), new Color(0x606366));
-                    private boolean isHover = false;
-                    private boolean isDragging = false;
-
-                    {
-                        setCursor(Cursor.getPredefinedCursor(Cursor.N_RESIZE_CURSOR));
-                        addMouseListener(new MouseAdapter() {
-                            @Override
-                            public void mouseEntered(MouseEvent e) {
-                                isHover = true;
-                                repaint();
-                            }
-                            @Override
-                            public void mouseExited(MouseEvent e) {
-                                isHover = false;
-                                repaint();
-                            }
-                            @Override
-                            public void mouseReleased(MouseEvent e) {
-                                isDragging = false;
-                                repaint();
-                            }
-                        });
-                        addMouseMotionListener(new MouseMotionAdapter() {
-                            @Override
-                            public void mouseDragged(MouseEvent e) {
-                                isDragging = true;
-                                repaint();
-                            }
-                        });
-                    }
-
                     @Override
                     public void paint(Graphics g) {
-                        Graphics2D g2 = (Graphics2D) g.create();
+                        // 只画一条细线，颜色取自主题边框色，更简洁
+                        g.setColor(JBColor.border());
                         int w = getWidth();
                         int h = getHeight();
-
-                        // 透明背景
-                        g2.setComposite(AlphaComposite.Clear);
-                        g2.fillRect(0, 0, w, h);
-                        g2.setComposite(AlphaComposite.SrcOver);
-
-                        int lineX = w / 2 - 1; // 2px主线，居中绘制
-
-                        Color baseColor = isDragging ? hoverColor.darker() : (isHover ? hoverColor : normalColor);
-
-                        // 阴影渐变（右侧）
-                        GradientPaint shadow = new GradientPaint(lineX + 2, 0, new Color(0, 0, 0, 50),
-                                lineX + 6, 0, new Color(0, 0, 0, 0));
-                        g2.setPaint(shadow);
-                        g2.fillRect(lineX + 2, 0, 4, h);
-
-                        // 主线条
-                        g2.setColor(baseColor);
-                        g2.fillRect(lineX, 0, 2, h);
-
-                        // 右侧白色高光1px
-                        g2.setColor(new Color(255, 255, 255, 80));
-                        g2.fillRect(lineX + 2, 0, 1, h);
-
-                        g2.dispose();
+                        g.fillRect(0, h / 2 - 1, w, 2);
                     }
 
                     @Override
                     public Dimension getPreferredSize() {
-                        return new Dimension(8, super.getPreferredSize().height);
+                        // 控制分割条高度
+                        return new Dimension(super.getPreferredSize().width, 8);
                     }
                 };
             }
         });
 
-        splitPane.setBorder(null);
         panel.add(splitPane, BorderLayout.CENTER);
 
         initListeners();
@@ -352,6 +306,37 @@ public class SerialTerminalPanel {
             g2.setStroke(new BasicStroke(thickness));
             g2.drawRoundRect(x, y, width - 1, height - 1, radius, radius);
             g2.dispose();
+        }
+    }
+
+    // 卡片面板，圆角阴影背景，简约风格
+    private static class CardPanel extends JBPanel {
+        private final int arc = 16;
+        private final Color backgroundColor = new JBColor(new Color(0xFAFAFA), new Color(0x2B2B2B));
+        private final Color shadowColor = new Color(0, 0, 0, 30);
+
+        public CardPanel(LayoutManager layout) {
+            super(layout);
+            setOpaque(false);
+            setBorder(new EmptyBorder(10, 10, 10, 10));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            int width = getWidth();
+            int height = getHeight();
+
+            // 阴影
+            g2.setColor(shadowColor);
+            g2.fillRoundRect(4, 4, width - 8, height - 8, arc, arc);
+
+            // 背景
+            g2.setColor(backgroundColor);
+            g2.fillRoundRect(0, 0, width - 8, height - 8, arc, arc);
+
+            g2.dispose();
+            super.paintComponent(g);
         }
     }
 }
