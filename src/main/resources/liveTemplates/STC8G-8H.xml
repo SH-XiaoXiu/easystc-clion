@@ -1,0 +1,102 @@
+<templateSet group="STC8G-8H">
+  <template name="iio" value="P$PORT$_MODE_$MODE$(GPIO_Pin_$PIN$);" description="gpio配置" toReformat="false" toShortenFQNames="true">
+    <variable name="PORT" expression="enum(&quot;0&quot;,&quot;1&quot;, &quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;,&quot;6&quot;,&quot;7&quot;)" defaultValue="1" alwaysStopAt="true" />
+    <variable name="MODE" expression="enum(&quot;IO_PU&quot;, &quot;IN_HIZ&quot;, &quot;OUT_OD&quot;, &quot;OUT_PP&quot;)" defaultValue="IO_PU" alwaysStopAt="true" />
+    <variable name="PIN" expression="enum(&quot;0&quot;,&quot;1&quot;, &quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;,&quot;6&quot;,&quot;7&quot;)" defaultValue="0" alwaysStopAt="true" />
+    <context>
+      <option name="OC_EXPRESSION_C" value="true" />
+      <option name="OC_STATEMENT_C" value="true" />
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="iiof" value="void init_GPIO() {&#10;    $END$&#10;}" description="gpio配置函数" toReformat="false" toShortenFQNames="true">
+    <context>
+      <option name="OC_DECLARATION_C" value="true" />
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="iuartf" value="void init_UART() {&#10;    COMx_InitDefine init;&#10;    init.UART_Mode = $UART_Mode$;&#10;    init.UART_BRT_Use = $BRT_Timer$;&#10;    init.UART_BaudRate = 115200ul;&#10;    init.UART_RxEnable = $RxEnable$; &#10;    init.BaudRateDouble = $RateDouble$;&#10;    UART_Configuration($UART$, &amp;init);&#10;    UART1_SW($SW$);&#10;    NVIC_$UART$_Init(ENABLE, $Priority$);&#10;    $END$&#10;}" description="UART配置函数" toReformat="false" toShortenFQNames="true">
+    <variable name="UART_Mode" expression="enum(&quot;UART_8bit_BRTx&quot;,UART_ShiftRight&quot;,&quot;UART_9bit&quot;,&quot;UART_9bit_BRTx&quot;) " defaultValue="UART_8bit_BRTx" alwaysStopAt="true" />
+    <variable name="BRT_Timer" expression="enum(&quot;BRT_Timer1&quot;,&quot;BRT_Timer2&quot;,&quot;BRT_Timer3&quot;,&quot;BRT_Timer4&quot;) " defaultValue="BRT_Timer1" alwaysStopAt="true" />
+    <variable name="RxEnable" expression="enum(&quot;ENABLE&quot;,&quot;DISABLE&quot;)" defaultValue="ENABLE" alwaysStopAt="false" />
+    <variable name="RateDouble" expression="enum(&quot;DISABLE&quot;,&quot;ENABLE&quot;)" defaultValue="DISABLE" alwaysStopAt="false" />
+    <variable name="UART" expression="enum(&quot;UART1&quot;,&quot;UART2&quot;,&quot;UART3&quot;,&quot;UART4&quot;) " defaultValue="" alwaysStopAt="true" />
+    <variable name="SW" expression="enum(&quot;UART1_SW_P30_P31&quot;,&quot;UART1_SW_P36_P37&quot;,&quot;UART1_SW_P16_P17&quot;,&quot;UART1_SW_P43_P44&quot;,&quot;UART2_SW_P10_P11&quot;,&quot;UART2_SW_P46_P47&quot;,&quot;UART3_SW_P00_P01&quot;,&quot;UART3_SW_P50_P51&quot;,&quot;UART4_SW_P02_P03&quot;,&quot;UART4_SW_P52_P53&quot;) " defaultValue="" alwaysStopAt="true" />
+    <variable name="Priority" expression="enum(&quot;Priority_0&quot;,&quot;Priority_1&quot;,&quot;Priority_2&quot;,&quot;Priority_3&quot;) " defaultValue="" alwaysStopAt="true" />
+    <context>
+      <option name="OC_DECLARATION_C" value="true" />
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="invicf" value="void init_NVIC() {&#10;    $END$&#10;}" description="NVIC配置函数" toReformat="false" toShortenFQNames="true">
+    <context>
+      <option name="OC_DECLARATION_C" value="true" />
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="ipwmf" value="void init_PWM() {&#10;    PWMx_InitDefine init;&#10;    init.PWM_Mode = $PWM_Mode$;&#10;    init.PWM_Duty = 0;&#10;    init.PWM_EnoSelect = ENO$EnoSelect$;&#10;    PWM_Configuration($PWMx$, &amp;init);&#10;    $PWMx$_SW($SW$);&#10;    init.PWM_Period = 24000;&#10;    init.PWM_DeadTime = 0;&#10;    init.PWM_CEN_Enable = $CEN_Enable$;&#10;    init.PWM_MainOutEnable = $MainOutEnable$;&#10;    PWM_Configuration($PWM_C$, &amp;init);&#10;    NVIC_PWM_Init($PWM_C$, $State$, $Priority$);&#10;}" description="PWM配置函数" toReformat="false" toShortenFQNames="true">
+    <variable name="PWM_Mode" expression="enum(&quot;CCMRn_PWM_MODE1&quot;,&quot;CCMRn_PWM_MODE2&quot;,&quot;CCMRn_FREEZE&quot;,&quot;CCMRn_MATCH_VALID&quot;,&quot;CCMRn_MATCH_INVALID&quot;,&quot;CCMRn_ROLLOVER&quot;,&quot;CCMRn_FORCE_INVALID&quot;,&quot;CCMRn_FORCE_VALID&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="EnoSelect" expression="enum(&quot;1P&quot;,&quot;1N&quot;,&quot;2P&quot;,&quot;2N&quot;,&quot;3P&quot;,&quot;3N&quot;,&quot;4P&quot;,&quot;4N&quot;,&quot;5P&quot;,&quot;6P&quot;,&quot;7P&quot;,&quot;8P&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="PWMx" expression="enum(&quot;PWM1&quot;,&quot;PWM2&quot;,&quot;PWM3&quot;,&quot;PWM4&quot;,&quot;PWM5&quot;,&quot;PWM6&quot;,&quot;PWM7&quot;,&quot;PWM8&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="SW" expression="concat(&quot;喵喵喵CLion索引不到这个&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="CEN_Enable" expression="enum(&quot;ENABLE&quot;,&quot;DISABLE&quot;)" defaultValue="&quot;ENABLE&quot;" alwaysStopAt="true" />
+    <variable name="MainOutEnable" expression="enum(&quot;ENABLE&quot;,&quot;DISABLE&quot;)" defaultValue="&quot;ENABLE&quot;" alwaysStopAt="true" />
+    <variable name="PWM_C" expression="enum(&quot;PWMA&quot;,&quot;PWMB&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="State" expression="enum(&quot;DISABLE&quot;,&quot;ENABLE&quot;)" defaultValue="&quot;DISABLE&quot;" alwaysStopAt="true" />
+    <variable name="Priority" expression="enum(&quot;Priority_0&quot;,&quot;Priority_1&quot;,&quot;Priority_2&quot;,&quot;Priority_3&quot;) " defaultValue="" alwaysStopAt="true" />
+    <context>
+      <option name="OC_DECLARATION_C" value="true" />
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="stc8" value="#include &quot;STC8G_H_GPIO.h&quot;&#10;&#10;void init_GPIO() {&#10;    &#10;}&#10;&#10;&#10;int main() {&#10;&#10;    init_GPIO();&#10;&#10;    while (1) {&#10;        $END$&#10;    }&#10;&#10;}" description="Keil_STC8" toReformat="false" toShortenFQNames="true">
+    <context>
+      <option name="OC_DECLARATION_C" value="true" />
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="rxuart" value="u8 i;&#10;    if ($COM$.RX_TimeOut &gt; 0) {&#10;        if (--$COM$.RX_TimeOut == 0) {&#10;            if ($COM$.RX_Cnt &gt; 0) {&#10;                for (i = 0; i &lt; $COM$.RX_Cnt; ++i) {&#10;                    TX1_write2buff($RXn$_Buffer[i]);&#10;                    $END$&#10;                }&#10;            }&#10;            $COM$.RX_Cnt = 0;&#10;        }&#10;    }" description="接收串口消息" toReformat="false" toShortenFQNames="true">
+    <variable name="COM" expression="enum(&quot;COM1&quot;,&quot;COM2&quot;,&quot;COM3&quot;,&quot;COM4&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="RXn" expression="enum(&quot;RX1&quot;,&quot;RX2&quot;,&quot;RX3&quot;,&quot;RX4&quot;)" defaultValue="" alwaysStopAt="true" />
+    <context>
+      <option name="OC_STATEMENT_C" value="true" />
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="iadc" value="void init_ADC() {&#10;    ADC_InitTypeDef init;&#10;    init.ADC_SMPduty = 31; //ADC 模拟信号采样时间控制, 0~31&#10;    init.ADC_Speed = $Speed$;&#10;    init.ADC_AdjResult = $AdjResult$;&#10;    init.ADC_CsSetup = 0;   //ADC 通道选择时间控制 0(默认),1&#10;    init.ADC_CsHold = 1;    //ADC 通道选择保持时间控制 0,1(默认),2,3&#10;    ADC_Inilize(&amp;init);&#10;    ADC_PowerControl($PowerControl$);&#10;}" description="UART配置函数" toReformat="false" toShortenFQNames="true">
+    <variable name="Speed" expression="enum(&quot;ADC_SPEED_2X1T&quot;,&quot;ADC_SPEED_2X2T&quot;,&quot;ADC_SPEED_2X3T&quot;,&quot;ADC_SPEED_2X4T&quot;,&quot;ADC_SPEED_2X5T&quot;,&quot;ADC_SPEED_2X6T&quot;,&quot;ADC_SPEED_2X7T&quot;,&quot;ADC_SPEED_2X8T&quot;,&quot;ADC_SPEED_2X9T&quot;,&quot;ADC_SPEED_2X10T&quot;,&quot;ADC_SPEED_2X11T&quot;,&quot;ADC_SPEED_2X12T&quot;,&quot;ADC_SPEED_2X13T&quot;,&quot;ADC_SPEED_2X14T&quot;,&quot;ADC_SPEED_2X15T&quot;,&quot;ADC_SPEED_2X16T&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="AdjResult" expression="enum(&quot;ADC_RIGHT_JUSTIFIED&quot;,&quot;ADC_LEFT_JUSTIFIED&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="PowerControl" expression="enum(&quot;ENABLE&quot;,&quot;DISABLE&quot;)" defaultValue="" alwaysStopAt="true" />
+    <context>
+      <option name="OC_DECLARATION_C" value="true" />
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="getadc" value="Get_ADCResult(ADC_CH$Channel$);" description="采样ADC" toReformat="false" toShortenFQNames="true">
+    <variable name="Channel" expression="enum(&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,5&quot;,&quot;6&quot;,&quot;7&quot;,&quot;8&quot;,&quot;9&quot;,&quot;10&quot;,&quot;11&quot;,&quot;12&quot;,&quot;13&quot;,&quot;14&quot;,&quot;15&quot;)" defaultValue="" alwaysStopAt="true" />
+    <context>
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="itimerf" value="void init_Timer() {&#10;    TIM_InitTypeDef init;&#10;    //TIM_16BitAutoReload,TIM_16Bit,TIM_8BitAutoReload,TIM_16BitAutoReloadNoMask&#10;    init.TIM_Mode = $TIM_Mode$;&#10;    //TIM_CLOCK_1T,TIM_CLOCK_12T,TIM_CLOCK_Ext&#10;    init.TIM_ClkSource = $ClkSource$;  &#10;    init.TIM_ClkOut = DISABLE;&#10;    init.TIM_Value = 0;&#10;    init.TIM_Run = ENABLE;&#10;    Timer_Inilize($TimerX$, &amp;init);&#10;}" description="Timer配置函数" toReformat="false" toShortenFQNames="true">
+    <variable name="TIM_Mode" expression="enum(&quot;TIM_16BitAutoReload&quot;,&quot;TIM_16Bit&quot;,&quot;TIM_8BitAutoReload&quot;,&quot;TIM_16BitAutoReloadNoMask&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="ClkSource" expression="enum(&quot;TIM_CLOCK_12T&quot;,&quot;TIM_CLOCK_1T&quot;,&quot;TIM_CLOCK_Ext&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="TimerX" expression="enum(&quot;Timer0&quot;,&quot;Timer1&quot;,&quot;Timer2&quot;,&quot;Timer3&quot;,&quot;Timer4&quot;) " defaultValue="" alwaysStopAt="true" />
+    <context>
+      <option name="OC_DECLARATION_C" value="true" />
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="ii2c" value="void init_I2C() {&#10;    I2C_InitTypeDef init;&#10;    init.I2C_Speed = 13;&#10;    init.I2C_Enable = ENABLE;&#10;    init.I2C_Mode = I2C_Mode_$I2C_Mode$;&#10;    init.I2C_MS_WDTA = DISABLE;&#10;    I2C_Init(&amp;init);&#10;    NVIC_I2C_Init(I2C_Mode_$I2C_Mode$; , DISABLE, Priority_0);&#10;    I2C_SW($SW$);&#10;}" description="I2C配置函数" toReformat="false" toShortenFQNames="true">
+    <variable name="I2C_Mode" expression="enum(&quot;Master&quot;,&quot;Slave&quot;)" defaultValue="" alwaysStopAt="true" />
+    <variable name="SW" expression="enum(&quot;I2C_P33_P32&quot;,&quot;I2C_P14_P15&quot;,&quot;I2C_P24_P25&quot;)" defaultValue="" alwaysStopAt="true" />
+    <context>
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+  <template name="fastinclude" value="#include &quot;STC8G_H_GPIO.h&quot;&#10;#include &quot;STC8G_H_UART.h&quot;&#10;#include &quot;STC8G_H_Switch.h&quot;&#10;#include &quot;STC8G_H_NVIC.h&quot;" description="快速导入" toReformat="false" toShortenFQNames="true">
+    <context>
+      <option name="OTHER" value="true" />
+    </context>
+  </template>
+</templateSet>
