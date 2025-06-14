@@ -11,8 +11,7 @@ public class SerialToolWindowFactory implements ToolWindowFactory {
     @Override
     public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow toolWindow) {
         SerialToolWindow serialToolWindow = new SerialToolWindow();
-        ContentFactory contentFactory = ContentFactory.getInstance();
-        Content content = contentFactory.createContent(serialToolWindow.getContent(), "", false);
+        Content content = ContentFactory.getInstance().createContent(serialToolWindow.getMainPanel(), "串口工具", false);
         toolWindow.getContentManager().addContent(content);
     }
 }
