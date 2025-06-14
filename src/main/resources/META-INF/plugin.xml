@@ -30,6 +30,12 @@
   <extensions defaultExtensionNs="com.intellij">
     <configurationType implementation="cn.xiuxius.embedded.EasySTCRunConfigurationType"/>
     <defaultLiveTemplates file="/liveTemplates/STC8G-8H.xml"/>
+    <toolWindow
+            id="Serial Port Tool"
+            anchor="right"
+            factoryClass="cn.xiuxius.embedded.toolwindow.SerialToolWindowFactory"
+            icon="/icons/logo.svg"
+            secondary="true"/>
   </extensions>
 
 </idea-plugin>

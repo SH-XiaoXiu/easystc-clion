@@ -23,6 +23,7 @@ dependencies {
         // Add necessary plugin dependencies for compilation here, example:
         // bundledPlugin("com.intellij.java")
     }
+    implementation("com.fazecast:jSerialComm:2.11.0")
 }
 
 intellijPlatform {
