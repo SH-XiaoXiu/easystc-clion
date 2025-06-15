@@ -13,15 +13,11 @@ repositories {
     }
 }
 
-// Configure Gradle IntelliJ Plugin
-// Read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin.html
 dependencies {
     intellijPlatform {
         create("IC", "2025.1")
         testFramework(org.jetbrains.intellij.platform.gradle.TestFrameworkType.Platform)
-
-        // Add necessary plugin dependencies for compilation here, example:
-        // bundledPlugin("com.intellij.java")
+        //bundledPlugin("com.intellij.java") // 需要时打开
     }
     implementation("com.fazecast:jSerialComm:2.11.0")
 }
@@ -31,17 +27,30 @@ intellijPlatform {
         ideaVersion {
             sinceBuild = "251"
         }
-
         changeNotes = """
-      Initial version
-    """.trimIndent()
+          Initial version
+        """.trimIndent()
     }
 }
 
-tasks {
-    // Set the JVM compatibility versions
-    withType<JavaCompile> {
-        sourceCompatibility = "21"
-        targetCompatibility = "21"
-    }
+tasks.withType<JavaCompile> {
+    sourceCompatibility = "21"
+    targetCompatibility = "21"
+    options.encoding = "UTF-8"
+}
+
+tasks.register<Copy>("copyDependenciesToPluginLib") {
+    from(configurations.runtimeClasspath)
+    into(layout.buildDirectory.dir("plugin/lib"))
+}
+
+// 让 instrumentedJar 依赖复制任务，并声明输入输出
+tasks.named("instrumentedJar") {
+    dependsOn("copyDependenciesToPluginLib")
+    inputs.files(tasks.named("copyDependenciesToPluginLib").get().outputs.files)
+}
+
+// buildPlugin 依赖复制任务，保证依赖已准备好
+tasks.named("buildPlugin") {
+    dependsOn("copyDependenciesToPluginLib")
 }
