@@ -1,3 +1,4 @@
+// File: SerialTerminalPanel.java
 package cn.xiuxius.embedded.toolwindow;
 
 import com.fazecast.jSerialComm.SerialPort;
@@ -7,7 +8,6 @@ import com.intellij.ui.components.*;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.border.LineBorder;
 import javax.swing.plaf.basic.BasicSplitPaneDivider;
 import java.awt.*;
 import java.awt.event.*;
@@ -49,28 +49,24 @@ public class SerialTerminalPanel {
         panel = new JBPanel(new BorderLayout(10, 10));
         panel.setBorder(new EmptyBorder(10, 10, 10, 10));
 
-        // 顶部信息栏
         JBPanel topPanel = new JBPanel(new FlowLayout(FlowLayout.LEFT));
         topPanel.add(new JBLabel("串口: " + portName));
         hexSendCheckBox = new JBCheckBox("HEX发送");
         hexReceiveCheckBox = new JBCheckBox("HEX接收");
         closeButton = new JButton("关闭");
-
         topPanel.add(hexSendCheckBox);
         topPanel.add(hexReceiveCheckBox);
         topPanel.add(closeButton);
         panel.add(topPanel, BorderLayout.NORTH);
 
-        // 接收区
         receiveArea = new JBTextArea();
         receiveArea.setEditable(false);
         receiveArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         receiveArea.setLineWrap(true);
         receiveArea.setWrapStyleWord(true);
         JBScrollPane receiveScroll = new JBScrollPane(receiveArea);
-        receiveScroll.setBorder(new RoundedLineBorder(JBColor.border(), 8));
+        receiveScroll.setBorder(null);
 
-        // 发送区（带 placeholder 的 JBTextArea）
         sendArea = new JBTextArea("发送数据");
         sendArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         sendArea.setForeground(JBColor.GRAY);
@@ -78,9 +74,8 @@ public class SerialTerminalPanel {
         sendArea.setWrapStyleWord(true);
         JBScrollPane sendScroll = new JBScrollPane(sendArea);
         sendScroll.setPreferredSize(new Dimension(0, 60));
-        sendScroll.setBorder(new RoundedLineBorder(JBColor.border(), 8));
+        sendScroll.setBorder(null);
 
-        // 监听 placeholder 行为
         sendArea.addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
@@ -99,7 +94,6 @@ public class SerialTerminalPanel {
             }
         });
 
-        // 发送按钮
         sendButton = new JButton("发送");
         sendButton.setPreferredSize(new Dimension(70, 30));
         JBPanel buttonPanel = new JBPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
@@ -109,30 +103,24 @@ public class SerialTerminalPanel {
         sendPanel.add(sendScroll, BorderLayout.CENTER);
         sendPanel.add(buttonPanel, BorderLayout.SOUTH);
 
-        // 用卡片面板包裹接收区和发送区
         CardPanel receiveCard = new CardPanel(new BorderLayout());
         receiveCard.add(receiveScroll, BorderLayout.CENTER);
 
         CardPanel sendCard = new CardPanel(new BorderLayout());
         sendCard.add(sendPanel, BorderLayout.CENTER);
 
-        // 纵向分割，设置分割线细且透明，风格简约优雅
         JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, receiveCard, sendCard);
         splitPane.setResizeWeight(0.85);
         splitPane.setDividerSize(4);
         splitPane.setBorder(null);
         splitPane.setBackground(JBColor.background());
         splitPane.setForeground(JBColor.background());
-        // 让分割线颜色与背景相近，隐形但可拖动
-        splitPane.setDividerLocation((int) (panel.getHeight() * 0.85));
-        // 自定义分割线组件
         splitPane.setUI(new javax.swing.plaf.basic.BasicSplitPaneUI() {
             @Override
             public BasicSplitPaneDivider createDefaultDivider() {
                 return new BasicSplitPaneDivider(this) {
                     @Override
                     public void paint(Graphics g) {
-                        // 只画一条细线，颜色取自主题边框色，更简洁
                         g.setColor(JBColor.border());
                         int w = getWidth();
                         int h = getHeight();
@@ -141,7 +129,6 @@ public class SerialTerminalPanel {
 
                     @Override
                     public Dimension getPreferredSize() {
-                        // 控制分割条高度
                         return new Dimension(super.getPreferredSize().width, 8);
                     }
                 };
@@ -198,9 +185,9 @@ public class SerialTerminalPanel {
                     System.arraycopy(buffer, 0, data, 0, bytesRead);
                     String text;
                     if (hexReceiveCheckBox.isSelected()) {
-                        text = bytesToHex(data) + "\n";
+                        text = "\u2190 " + bytesToHex(data) + "\n";
                     } else {
-                        text = new String(data, StandardCharsets.UTF_8);
+                        text = "\u2190 " + new String(data, StandardCharsets.UTF_8) + "\n";
                     }
                     appendText(receiveArea, text, false);
                 }
@@ -247,7 +234,6 @@ public class SerialTerminalPanel {
             String sendDisplay = (hexSendCheckBox.isSelected() ? bytesToHex(bytesToSend) : text);
             appendText(receiveArea, "→ " + sendDisplay + "\n", true);
 
-            sendArea.setText("");
         } catch (Exception ex) {
             appendText(receiveArea, "[发送异常] " + ex.getMessage() + "\n", true);
         }
@@ -255,6 +241,7 @@ public class SerialTerminalPanel {
 
     private void appendText(JTextArea textArea, String text, boolean isSend) {
         SwingUtilities.invokeLater(() -> {
+            textArea.setForeground(isSend ? JBColor.BLUE : JBColor.GREEN);
             textArea.append(text);
             textArea.setCaretPosition(textArea.getDocument().getLength());
         });
@@ -290,26 +277,6 @@ public class SerialTerminalPanel {
         this.onClose = onClose;
     }
 
-    // 圆角边框
-    private static class RoundedLineBorder extends LineBorder {
-        private final int radius;
-
-        public RoundedLineBorder(Color color, int radius) {
-            super(color, 1, true);
-            this.radius = radius;
-        }
-
-        @Override
-        public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setColor(lineColor);
-            g2.setStroke(new BasicStroke(thickness));
-            g2.drawRoundRect(x, y, width - 1, height - 1, radius, radius);
-            g2.dispose();
-        }
-    }
-
-    // 卡片面板，圆角阴影背景，简约风格
     private static class CardPanel extends JBPanel {
         private final int arc = 16;
         private final Color backgroundColor = new JBColor(new Color(0xFAFAFA), new Color(0x2B2B2B));
@@ -327,11 +294,9 @@ public class SerialTerminalPanel {
             int width = getWidth();
             int height = getHeight();
 
-            // 阴影
             g2.setColor(shadowColor);
             g2.fillRoundRect(4, 4, width - 8, height - 8, arc, arc);
 
-            // 背景
             g2.setColor(backgroundColor);
             g2.fillRoundRect(0, 0, width - 8, height - 8, arc, arc);
 
