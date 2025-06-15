@@ -1,307 +1,259 @@
-// File: SerialTerminalPanel.java
 package cn.xiuxius.embedded.toolwindow;
 
 import com.fazecast.jSerialComm.SerialPort;
+import com.fazecast.jSerialComm.SerialPortDataListener;
+import com.fazecast.jSerialComm.SerialPortEvent;
 import com.intellij.openapi.ui.Messages;
+import com.intellij.openapi.ui.Splitter;
 import com.intellij.ui.JBColor;
 import com.intellij.ui.components.*;
+import com.intellij.util.ui.JBUI;
 
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.plaf.basic.BasicSplitPaneDivider;
+import javax.swing.text.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 public class SerialTerminalPanel {
-    private final String portName;
-    private final int baudRate;
-    private final int dataBits;
-    private final int parity;
-    private final int stopBits;
-    private final boolean autoSendEnabled;
-    private final int autoSendInterval;
-
-    private Runnable onClose;
-
-    private SerialPort serialPort;
-
-    private final JBPanel panel;
-    private final JBTextArea receiveArea;
+    private final JBPanel<?> root;
+    private final JTextPane recvArea;
     private final JBTextArea sendArea;
-    private final JBCheckBox hexSendCheckBox;
-    private final JBCheckBox hexReceiveCheckBox;
-    private final JButton sendButton;
-    private final JButton closeButton;
-    private Timer autoSendTimer;
+    private final JBCheckBox hexSend, hexRecv;
+    private final JBCheckBox autoSend;
+    private final JBTextField intervalField;
+    private Timer timer;
+    private SerialPort port;
 
-    public SerialTerminalPanel(String portName, int baudRate, int dataBits, int parity, int stopBits,
-                               boolean autoSendEnabled, int autoSendInterval, Runnable onClose) {
-        this.portName = portName;
-        this.baudRate = baudRate;
-        this.dataBits = dataBits;
-        this.parity = parity;
-        this.stopBits = stopBits;
-        this.autoSendEnabled = autoSendEnabled;
-        this.autoSendInterval = autoSendInterval;
-        this.onClose = onClose;
+    public SerialTerminalPanel(String name, int baud, int dataBits, int parity, int stopBits, boolean auto, int interval, Runnable onClose) {
+        root = new JBPanel<>(new BorderLayout(6, 6));
+        root.setBorder(JBUI.Borders.empty(10, 10, 10, 10));
+        root.setBackground(JBColor.PanelBackground);
 
-        panel = new JBPanel(new BorderLayout(10, 10));
-        panel.setBorder(new EmptyBorder(10, 10, 10, 10));
-
-        JBPanel topPanel = new JBPanel(new FlowLayout(FlowLayout.LEFT));
-        topPanel.add(new JBLabel("串口: " + portName));
-        hexSendCheckBox = new JBCheckBox("HEX发送");
-        hexReceiveCheckBox = new JBCheckBox("HEX接收");
-        closeButton = new JButton("关闭");
-        topPanel.add(hexSendCheckBox);
-        topPanel.add(hexReceiveCheckBox);
-        topPanel.add(closeButton);
-        panel.add(topPanel, BorderLayout.NORTH);
-
-        receiveArea = new JBTextArea();
-        receiveArea.setEditable(false);
-        receiveArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        receiveArea.setLineWrap(true);
-        receiveArea.setWrapStyleWord(true);
-        JBScrollPane receiveScroll = new JBScrollPane(receiveArea);
-        receiveScroll.setBorder(null);
-
-        sendArea = new JBTextArea("发送数据");
-        sendArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        sendArea.setForeground(JBColor.GRAY);
-        sendArea.setLineWrap(true);
-        sendArea.setWrapStyleWord(true);
-        JBScrollPane sendScroll = new JBScrollPane(sendArea);
-        sendScroll.setPreferredSize(new Dimension(0, 60));
-        sendScroll.setBorder(null);
-
-        sendArea.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent e) {
-                if (sendArea.getText().equals("发送数据")) {
-                    sendArea.setText("");
-                    sendArea.setForeground(JBColor.foreground());
-                }
-            }
-
-            @Override
-            public void focusLost(FocusEvent e) {
-                if (sendArea.getText().isEmpty()) {
-                    sendArea.setText("发送数据");
-                    sendArea.setForeground(JBColor.GRAY);
-                }
-            }
-        });
-
-        sendButton = new JButton("发送");
-        sendButton.setPreferredSize(new Dimension(70, 30));
-        JBPanel buttonPanel = new JBPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        buttonPanel.add(sendButton);
-
-        JBPanel sendPanel = new JBPanel(new BorderLayout(5, 5));
-        sendPanel.add(sendScroll, BorderLayout.CENTER);
-        sendPanel.add(buttonPanel, BorderLayout.SOUTH);
-
-        CardPanel receiveCard = new CardPanel(new BorderLayout());
-        receiveCard.add(receiveScroll, BorderLayout.CENTER);
-
-        CardPanel sendCard = new CardPanel(new BorderLayout());
-        sendCard.add(sendPanel, BorderLayout.CENTER);
-
-        JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, receiveCard, sendCard);
-        splitPane.setResizeWeight(0.85);
-        splitPane.setDividerSize(4);
-        splitPane.setBorder(null);
-        splitPane.setBackground(JBColor.background());
-        splitPane.setForeground(JBColor.background());
-        splitPane.setUI(new javax.swing.plaf.basic.BasicSplitPaneUI() {
-            @Override
-            public BasicSplitPaneDivider createDefaultDivider() {
-                return new BasicSplitPaneDivider(this) {
-                    @Override
-                    public void paint(Graphics g) {
-                        g.setColor(JBColor.border());
-                        int w = getWidth();
-                        int h = getHeight();
-                        g.fillRect(0, h / 2 - 1, w, 2);
-                    }
-
-                    @Override
-                    public Dimension getPreferredSize() {
-                        return new Dimension(super.getPreferredSize().width, 8);
-                    }
-                };
-            }
-        });
-
-        panel.add(splitPane, BorderLayout.CENTER);
-
-        initListeners();
-    }
-
-    public JBPanel getPanel() {
-        return panel;
-    }
-
-    public boolean openPort() {
-        serialPort = SerialPort.getCommPort(portName);
-        serialPort.setComPortParameters(baudRate, dataBits, stopBits, parity);
-        serialPort.setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, 100, 0);
-
-        if (!serialPort.openPort()) {
-            Messages.showErrorDialog("打开串口失败: " + portName, "错误");
-            return false;
-        }
-
-        startReading();
-
-        if (autoSendEnabled) {
-            startAutoSendTimer();
-        }
-
-        return true;
-    }
-
-    private void startAutoSendTimer() {
-        autoSendTimer = new Timer(autoSendInterval, e -> sendMessage());
-        autoSendTimer.start();
-    }
-
-    private void stopAutoSendTimer() {
-        if (autoSendTimer != null) {
-            autoSendTimer.stop();
-            autoSendTimer = null;
-        }
-    }
-
-    private void startReading() {
-        new Thread(() -> {
-            byte[] buffer = new byte[1024];
-            while (serialPort.isOpen()) {
-                int bytesRead = serialPort.readBytes(buffer, buffer.length);
-                if (bytesRead > 0) {
-                    byte[] data = new byte[bytesRead];
-                    System.arraycopy(buffer, 0, data, 0, bytesRead);
-                    String text;
-                    if (hexReceiveCheckBox.isSelected()) {
-                        text = "\u2190 " + bytesToHex(data) + "\n";
-                    } else {
-                        text = "\u2190 " + new String(data, StandardCharsets.UTF_8) + "\n";
-                    }
-                    appendText(receiveArea, text, false);
-                }
-            }
-        }).start();
-    }
-
-    private void initListeners() {
-        sendButton.addActionListener(e -> sendMessage());
-
-        sendArea.addKeyListener(new KeyAdapter() {
-            @Override
-            public void keyPressed(KeyEvent e) {
-                if (e.getKeyCode() == KeyEvent.VK_ENTER && !e.isShiftDown()) {
-                    sendMessage();
-                    e.consume();
-                }
-            }
-        });
-
-        closeButton.addActionListener(e -> {
+        // Header
+        JBPanel<?> hdr = new JBPanel<>(new BorderLayout());
+        JBLabel lbl = new JBLabel("串口：" + name);
+        lbl.setFont(lbl.getFont().deriveFont(Font.BOLD));
+        JButton closeBtn = new JButton("关闭");
+        closeBtn.addActionListener(e -> {
             closePort();
-            if (onClose != null) onClose.run();
+            onClose.run();
+        });
+        hdr.add(lbl, BorderLayout.WEST);
+        hdr.add(closeBtn, BorderLayout.EAST);
+        root.add(hdr, BorderLayout.NORTH);
+
+        // Receive area
+        recvArea = new JTextPane();
+        recvArea.setEditable(false);
+        recvArea.setBackground(JBColor.WHITE);
+        recvArea.setFont(recvArea.getFont().deriveFont(12f));
+        JBScrollPane recvSp = new JBScrollPane(recvArea);
+        recvSp.setPreferredSize(JBUI.size(0, 200));
+
+        // Send area
+        sendArea = new JBTextArea();
+        sendArea.setFont(sendArea.getFont().deriveFont(12f));
+        JBScrollPane sendSp = new JBScrollPane(sendArea);
+        sendSp.setPreferredSize(JBUI.size(0, 100));
+
+        // Splitter
+        Splitter splitter = new Splitter(true, 0.7f);
+        splitter.setFirstComponent(recvSp);
+        splitter.setSecondComponent(sendSp);
+        root.add(splitter, BorderLayout.CENTER);
+
+        // Options panel
+        JBPanel<?> op = new JBPanel<>(new FlowLayout(FlowLayout.RIGHT, 8, 5));
+        hexSend = new JBCheckBox("HEX 发");
+        hexRecv = new JBCheckBox("HEX 收");
+        autoSend = new JBCheckBox("自动发");
+        autoSend.setSelected(auto);
+        intervalField = new JBTextField(String.valueOf(interval), 4);
+        intervalField.setEnabled(auto);
+        autoSend.addActionListener(e -> {
+            boolean enabled = autoSend.isSelected();
+            intervalField.setEnabled(enabled);
+            handleTimer(enabled);
+        });
+        JButton sendBtn = new JButton("发送");
+        JButton clearBtn = new JButton("清除");
+        clearBtn.addActionListener(e -> recvArea.setText(""));  // 清空接收区域内容
+        op.add(hexSend);
+        op.add(hexRecv);
+        op.add(autoSend);
+        op.add(intervalField);
+        op.add(clearBtn);
+        op.add(sendBtn);
+        root.add(op, BorderLayout.SOUTH);
+
+        // Font zoom with Ctrl + MouseWheel
+        recvSp.addMouseWheelListener(e -> {
+            if (e.isControlDown()) {
+                Font f = recvArea.getFont();
+                float size = f.getSize2D() + (e.getWheelRotation() < 0 ? 1 : -1);
+                recvArea.setFont(f.deriveFont(Math.max(8, size)));
+            }
+        });
+        sendSp.addMouseWheelListener(e -> {
+            if (e.isControlDown()) {
+                Font f = sendArea.getFont();
+                float size = f.getSize2D() + (e.getWheelRotation() < 0 ? 1 : -1);
+                sendArea.setFont(f.deriveFont(Math.max(8, size)));
+            }
         });
 
-        hexReceiveCheckBox.addActionListener(e -> SwingUtilities.invokeLater(() -> receiveArea.setText("")));
-    }
-
-    private void sendMessage() {
-        if (serialPort == null || !serialPort.isOpen()) return;
-
-        String text = sendArea.getText().trim();
-        if (text.isEmpty() || text.equals("发送数据")) return;
-
-        byte[] bytesToSend;
-        try {
-            if (hexSendCheckBox.isSelected()) {
-                bytesToSend = hexStringToByteArray(text.replaceAll("\\s+", ""));
-            } else {
-                bytesToSend = text.getBytes(StandardCharsets.UTF_8);
+        // Send button action
+        sendBtn.addActionListener(e -> {
+            send();
+            if (autoSend.isSelected()) {
+                handleTimer(true);
             }
-            serialPort.writeBytes(bytesToSend, bytesToSend.length);
+        });
 
-            String sendDisplay = (hexSendCheckBox.isSelected() ? bytesToHex(bytesToSend) : text);
-            appendText(receiveArea, "→ " + sendDisplay + "\n", true);
+        // Enter key to send (without Shift)
+        sendArea.addKeyListener(new KeyAdapter() {
+            public void keyPressed(KeyEvent e2) {
+                if (e2.getKeyCode() == KeyEvent.VK_ENTER && !e2.isShiftDown()) {
+                    send();
+                    if (autoSend.isSelected()) {
+                        handleTimer(true);
+                    }
+                    e2.consume();
+                }
+            }
+        });
 
-        } catch (Exception ex) {
-            appendText(receiveArea, "[发送异常] " + ex.getMessage() + "\n", true);
+        initPort(name, baud, dataBits, parity, stopBits);
+
+        if (port != null && port.isOpen()) {
+            startListening();
+            if (auto) {
+                handleTimer(true);
+            }
         }
     }
 
-    private void appendText(JTextArea textArea, String text, boolean isSend) {
-        SwingUtilities.invokeLater(() -> {
-            textArea.setForeground(isSend ? JBColor.BLUE : JBColor.GREEN);
-            textArea.append(text);
-            textArea.setCaretPosition(textArea.getDocument().getLength());
+    public JBPanel<?> getPanel() {
+        return root;
+    }
+
+    private void initPort(String name, int baud, int db, int pr, int sb) {
+        port = SerialPort.getCommPort(name);
+        port.setComPortParameters(baud, db, sb, pr);
+        port.setComPortTimeouts(SerialPort.TIMEOUT_NONBLOCKING, 0, 0); // 非阻塞，事件驱动用
+        if (!port.openPort()) {
+            Messages.showErrorDialog("打开失败：" + name, "错误");
+            port = null;
+            return;
+        }
+    }
+
+    // 监听器注册，事件驱动方式接收数据
+    private void startListening() {
+        port.addDataListener(new SerialPortDataListener() {
+            @Override
+            public int getListeningEvents() {
+                return SerialPort.LISTENING_EVENT_DATA_AVAILABLE;
+            }
+
+            @Override
+            public void serialEvent(SerialPortEvent event) {
+                if (event.getEventType() != SerialPort.LISTENING_EVENT_DATA_AVAILABLE) return;
+                int available = port.bytesAvailable();
+                if (available <= 0) return;
+                byte[] buf = new byte[available];
+                int read = port.readBytes(buf, buf.length);
+                if (read > 0) {
+                    String txt;
+                    if (hexRecv.isSelected()) {
+                        txt = toHex(buf);
+                    } else {
+                        txt = new String(buf, 0, read, StandardCharsets.UTF_8);
+                    }
+                    append("← " + txt + "\n", JBColor.GREEN);
+                }
+            }
         });
+    }
+
+    private void send() {
+        if (port == null || !port.isOpen()) return;
+        String t = sendArea.getText().trim();
+        if (t.isEmpty()) return;
+        byte[] d;
+        try {
+            if (hexSend.isSelected()) {
+                d = hexToBytes(t.replaceAll("\\s", ""));
+            } else {
+                d = t.getBytes(StandardCharsets.UTF_8);
+            }
+        } catch (Exception e) {
+            Messages.showErrorDialog("发送数据格式错误", "错误");
+            return;
+        }
+        port.writeBytes(d, d.length);
+        append("→ " + (hexSend.isSelected() ? toHex(d) : t) + "\n", JBColor.BLUE);
+    }
+
+    private void append(String text, Color color) {
+        SwingUtilities.invokeLater(() -> {
+            StyledDocument doc = recvArea.getStyledDocument();
+            Style style = recvArea.addStyle("ColorStyle", null);
+            StyleConstants.setForeground(style, color);
+            try {
+                doc.insertString(doc.getLength(), text, style);
+                recvArea.setCaretPosition(doc.getLength());
+            } catch (BadLocationException ex) {
+                ex.printStackTrace();
+            }
+        });
+    }
+
+    private void handleTimer(boolean start) {
+        if (start) {
+            if (timer != null) timer.stop();
+            try {
+                int interval = Integer.parseInt(intervalField.getText().trim());
+                timer = new Timer(interval, e -> send());
+                timer.start();
+            } catch (NumberFormatException e) {
+                Messages.showErrorDialog("定时间隔无效", "错误");
+            }
+        } else {
+            if (timer != null) {
+                timer.stop();
+                timer = null;
+            }
+        }
     }
 
     public void closePort() {
-        stopAutoSendTimer();
-        if (serialPort != null && serialPort.isOpen()) {
-            serialPort.closePort();
+        if (timer != null) timer.stop();
+        if (port != null && port.isOpen()) {
+            port.removeDataListener();
+            port.closePort();
         }
     }
 
-    public static String bytesToHex(byte[] bytes) {
+    private String toHex(byte[] bs) {
         StringBuilder sb = new StringBuilder();
-        for (byte b : bytes) {
-            sb.append(String.format("%02X ", b));
-        }
+        for (byte b : bs) sb.append(String.format("%02X ", b));
         return sb.toString().trim();
     }
 
-    public static byte[] hexStringToByteArray(String s) {
+    private byte[] hexToBytes(String s) {
         int len = s.length();
-        if (len % 2 != 0) throw new IllegalArgumentException("十六进制字符串长度必须为偶数");
-        byte[] data = new byte[len / 2];
-        for (int i = 0; i < len; i += 2) {
-            data[i / 2] = (byte) ((Character.digit(s.charAt(i), 16) << 4)
+        byte[] r = new byte[len / 2];
+        for (int i = 0; i < len; i += 2)
+            r[i / 2] = (byte) ((Character.digit(s.charAt(i), 16) << 4)
                     + Character.digit(s.charAt(i + 1), 16));
-        }
-        return data;
+        return r;
     }
 
-    public void setOnClose(Runnable onClose) {
-        this.onClose = onClose;
+    public boolean openPort() {
+        return port != null && port.isOpen();
     }
 
-    private static class CardPanel extends JBPanel {
-        private final int arc = 16;
-        private final Color backgroundColor = new JBColor(new Color(0xFAFAFA), new Color(0x2B2B2B));
-        private final Color shadowColor = new Color(0, 0, 0, 30);
-
-        public CardPanel(LayoutManager layout) {
-            super(layout);
-            setOpaque(false);
-            setBorder(new EmptyBorder(10, 10, 10, 10));
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            int width = getWidth();
-            int height = getHeight();
-
-            g2.setColor(shadowColor);
-            g2.fillRoundRect(4, 4, width - 8, height - 8, arc, arc);
-
-            g2.setColor(backgroundColor);
-            g2.fillRoundRect(0, 0, width - 8, height - 8, arc, arc);
-
-            g2.dispose();
-            super.paintComponent(g);
-        }
-    }
 }
