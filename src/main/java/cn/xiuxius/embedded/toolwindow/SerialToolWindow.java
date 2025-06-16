@@ -133,20 +133,12 @@ public class SerialToolWindow {
             case 2 -> stopBits = SerialPort.TWO_STOP_BITS;
         }
 
-        boolean autoSend = autoSendCheckBox.isSelected();
-        int autoSendInterval = 1000;
-        if (autoSend) {
-            try {
-                autoSendInterval = Integer.parseInt(autoSendIntervalField.getText());
-            } catch (Exception ignored) {
-            }
-        }
+
 
         final SerialTerminalPanel[] terminalHolder = new SerialTerminalPanel[1];
 
         SerialTerminalPanel terminal = new SerialTerminalPanel(
                 portName, baudRate, dataBits, parity, stopBits,
-                autoSend, autoSendInterval,
                 () -> {
                     terminals.remove(terminalHolder[0]);
                     terminalContainer.remove(terminalHolder[0].getPanel());

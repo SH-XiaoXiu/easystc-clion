@@ -26,7 +26,7 @@ public class SerialTerminalPanel {
     private Timer timer;
     private SerialPort port;
 
-    public SerialTerminalPanel(String name, int baud, int dataBits, int parity, int stopBits, boolean auto, int interval, Runnable onClose) {
+    public SerialTerminalPanel(String name, int baud, int dataBits, int parity, int stopBits, Runnable onClose) {
         root = new JBPanel<>(new BorderLayout(6, 6));
         root.setBorder(JBUI.Borders.empty(10, 10, 10, 10));
         root.setBackground(JBColor.PanelBackground);
@@ -69,17 +69,11 @@ public class SerialTerminalPanel {
         hexSend = new JBCheckBox("HEX 发");
         hexRecv = new JBCheckBox("HEX 收");
         autoSend = new JBCheckBox("自动发");
-        autoSend.setSelected(auto);
-        intervalField = new JBTextField(String.valueOf(interval), 4);
-        intervalField.setEnabled(auto);
-        autoSend.addActionListener(e -> {
-            boolean enabled = autoSend.isSelected();
-            intervalField.setEnabled(enabled);
-            handleTimer(enabled);
-        });
         JButton sendBtn = new JButton("发送");
         JButton clearBtn = new JButton("清除");
         clearBtn.addActionListener(e -> recvArea.setText(""));  // 清空接收区域内容
+        intervalField = new JBTextField(5);
+        intervalField.setText("1000");
         op.add(hexSend);
         op.add(hexRecv);
         op.add(autoSend);
@@ -129,7 +123,7 @@ public class SerialTerminalPanel {
 
         if (port != null && port.isOpen()) {
             startListening();
-            if (auto) {
+            if (autoSend.isSelected()) {
                 handleTimer(true);
             }
         }
