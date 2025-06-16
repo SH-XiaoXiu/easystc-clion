@@ -7,7 +7,7 @@ import java.awt.*;
 
 public class EasySTCIcons {
     private static final Icon rawRunIcon = IconLoader.getIcon("/icons/logo.png", EasySTCIcons.class);
-    public static final Icon RUN_ICON = new ScaledIcon(rawRunIcon, 32, 32);  // 你想要的大小
+    public static final Icon RUN_ICON = new ScaledIcon(rawRunIcon, 22, 22);  // 你想要的大小
 
     public static class ScaledIcon implements Icon {
         private final Icon delegate;

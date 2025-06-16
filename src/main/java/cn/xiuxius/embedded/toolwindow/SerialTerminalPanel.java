@@ -218,7 +218,7 @@ public class SerialTerminalPanel {
                 int read = port.readBytes(buf, buf.length);
                 if (read > 0) {
                     String txt = hexRecv.isSelected() ? toHex(buf) : new String(buf, 0, read, StandardCharsets.UTF_8);
-                    append("← " + txt + "\n", JBColor.GREEN);
+                    append("-> " + txt + "\n", JBColor.GREEN);
                 }
             }
         });
@@ -236,7 +236,7 @@ public class SerialTerminalPanel {
             return;
         }
         port.writeBytes(d, d.length);
-        append("→ " + (hexSend.isSelected() ? toHex(d) : t) + "\n", JBColor.BLUE);
+        append("<- " + (hexSend.isSelected() ? toHex(d) : t) + "\n", JBColor.BLUE);
     }
 
     private void append(String text, Color color) {

@@ -85,7 +85,7 @@ public class EasySTCRunConfiguration extends RunConfigurationBase<EasySTCRunConf
           case FLUSH -> {
             commandLine.addParameter(getAction().getCommand());
             if (getOptions().getFlushPort() != null && !getOptions().getFlushPort().isEmpty()) {
-              commandLine.addParameter("-p");
+              commandLine.addParameter("-t");
               commandLine.addParameter(getOptions().getFlushPort());
             }
           }
