@@ -8,13 +8,13 @@ import com.intellij.openapi.ui.Splitter;
 import com.intellij.ui.JBColor;
 import com.intellij.ui.components.*;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.WrapLayout;
 
 import javax.swing.*;
 import javax.swing.text.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 
 public class SerialTerminalPanel {
     private final JBPanel<?> root;
@@ -28,11 +28,11 @@ public class SerialTerminalPanel {
 
     public SerialTerminalPanel(String name, int baud, int dataBits, int parity, int stopBits, Runnable onClose) {
         root = new JBPanel<>(new BorderLayout(6, 6));
-        root.setBorder(JBUI.Borders.empty(10, 10, 10, 10));
+        root.setBorder(JBUI.Borders.empty(10));
         root.setBackground(JBColor.PanelBackground);
 
         // Header
-        JBPanel<?> hdr = new JBPanel<>(new BorderLayout());
+        JBPanel<?> hdr = new JBPanel<>(new BorderLayout(6, 6));
         JBLabel lbl = new JBLabel("串口：" + name);
         lbl.setFont(lbl.getFont().deriveFont(Font.BOLD));
         JButton closeBtn = new JButton("关闭");
@@ -44,45 +44,55 @@ public class SerialTerminalPanel {
         hdr.add(closeBtn, BorderLayout.EAST);
         root.add(hdr, BorderLayout.NORTH);
 
-        // Receive area
+        // 接收区
         recvArea = new JTextPane();
         recvArea.setEditable(false);
         recvArea.setBackground(JBColor.WHITE);
         recvArea.setFont(recvArea.getFont().deriveFont(12f));
         JBScrollPane recvSp = new JBScrollPane(recvArea);
-        recvSp.setPreferredSize(JBUI.size(0, 200));
+        recvSp.setMinimumSize(JBUI.size(100, 100));
 
-        // Send area
+        // 发送区
         sendArea = new JBTextArea();
         sendArea.setFont(sendArea.getFont().deriveFont(12f));
+        sendArea.setLineWrap(true);
+        sendArea.setWrapStyleWord(true);
         JBScrollPane sendSp = new JBScrollPane(sendArea);
-        sendSp.setPreferredSize(JBUI.size(0, 100));
+        sendSp.setMinimumSize(JBUI.size(100, 60));
 
-        // Splitter
+        // Splitter，垂直分割，70%接收，30%发送
         Splitter splitter = new Splitter(true, 0.7f);
         splitter.setFirstComponent(recvSp);
         splitter.setSecondComponent(sendSp);
         root.add(splitter, BorderLayout.CENTER);
 
-        // Options panel
-        JBPanel<?> op = new JBPanel<>(new FlowLayout(FlowLayout.RIGHT, 8, 5));
+        // 按钮面板用WrapLayout支持自动换行
+        JBPanel<?> op = new JBPanel<>();
+        op.setLayout(new WrapLayout(FlowLayout.LEFT, 10, 5));
+
         hexSend = new JBCheckBox("HEX 发");
         hexRecv = new JBCheckBox("HEX 收");
         autoSend = new JBCheckBox("自动发");
-        JButton sendBtn = new JButton("发送");
-        JButton clearBtn = new JButton("清除");
-        clearBtn.addActionListener(e -> recvArea.setText(""));  // 清空接收区域内容
         intervalField = new JBTextField(5);
         intervalField.setText("1000");
+        intervalField.setEnabled(false);
+
+        autoSend.addActionListener(e -> intervalField.setEnabled(autoSend.isSelected()));
+
+        JButton sendBtn = new JButton("发送");
+        JButton clearBtn = new JButton("清除");
+        clearBtn.addActionListener(e -> recvArea.setText(""));
+
         op.add(hexSend);
         op.add(hexRecv);
         op.add(autoSend);
         op.add(intervalField);
         op.add(clearBtn);
         op.add(sendBtn);
+
         root.add(op, BorderLayout.SOUTH);
 
-        // Font zoom with Ctrl + MouseWheel
+        // Ctrl+滚轮字体缩放
         recvSp.addMouseWheelListener(e -> {
             if (e.isControlDown()) {
                 Font f = recvArea.getFont();
@@ -98,7 +108,6 @@ public class SerialTerminalPanel {
             }
         });
 
-        // Send button action
         sendBtn.addActionListener(e -> {
             send();
             if (autoSend.isSelected()) {
@@ -106,7 +115,6 @@ public class SerialTerminalPanel {
             }
         });
 
-        // Enter key to send (without Shift)
         sendArea.addKeyListener(new KeyAdapter() {
             public void keyPressed(KeyEvent e2) {
                 if (e2.getKeyCode() == KeyEvent.VK_ENTER && !e2.isShiftDown()) {
@@ -136,15 +144,13 @@ public class SerialTerminalPanel {
     private void initPort(String name, int baud, int db, int pr, int sb) {
         port = SerialPort.getCommPort(name);
         port.setComPortParameters(baud, db, sb, pr);
-        port.setComPortTimeouts(SerialPort.TIMEOUT_NONBLOCKING, 0, 0); // 非阻塞，事件驱动用
+        port.setComPortTimeouts(SerialPort.TIMEOUT_NONBLOCKING, 0, 0);
         if (!port.openPort()) {
             Messages.showErrorDialog("打开失败：" + name, "错误");
             port = null;
-            return;
         }
     }
 
-    // 监听器注册，事件驱动方式接收数据
     private void startListening() {
         port.addDataListener(new SerialPortDataListener() {
             @Override
@@ -160,12 +166,7 @@ public class SerialTerminalPanel {
                 byte[] buf = new byte[available];
                 int read = port.readBytes(buf, buf.length);
                 if (read > 0) {
-                    String txt;
-                    if (hexRecv.isSelected()) {
-                        txt = toHex(buf);
-                    } else {
-                        txt = new String(buf, 0, read, StandardCharsets.UTF_8);
-                    }
+                    String txt = hexRecv.isSelected() ? toHex(buf) : new String(buf, 0, read, StandardCharsets.UTF_8);
                     append("← " + txt + "\n", JBColor.GREEN);
                 }
             }
@@ -178,11 +179,7 @@ public class SerialTerminalPanel {
         if (t.isEmpty()) return;
         byte[] d;
         try {
-            if (hexSend.isSelected()) {
-                d = hexToBytes(t.replaceAll("\\s", ""));
-            } else {
-                d = t.getBytes(StandardCharsets.UTF_8);
-            }
+            d = hexSend.isSelected() ? hexToBytes(t.replaceAll("\\s", "")) : t.getBytes(StandardCharsets.UTF_8);
         } catch (Exception e) {
             Messages.showErrorDialog("发送数据格式错误", "错误");
             return;
@@ -249,5 +246,4 @@ public class SerialTerminalPanel {
     public boolean openPort() {
         return port != null && port.isOpen();
     }
-
 }
