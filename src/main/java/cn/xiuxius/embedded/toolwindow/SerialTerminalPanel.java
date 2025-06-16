@@ -25,6 +25,8 @@ public class SerialTerminalPanel {
     private final JBTextField intervalField;
     private Timer timer;
     private SerialPort port;
+    private final Splitter splitter;
+    private final JBScrollPane recvSp;
 
     public SerialTerminalPanel(String name, int baud, int dataBits, int parity, int stopBits, Runnable onClose) {
         root = new JBPanel<>(new BorderLayout(6, 6));
@@ -45,12 +47,25 @@ public class SerialTerminalPanel {
         root.add(hdr, BorderLayout.NORTH);
 
         // 接收区
-        recvArea = new JTextPane();
+        recvArea = new JTextPane() {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return true;
+            }
+
+            @Override
+            public boolean getScrollableTracksViewportHeight() {
+                return false; // 允许垂直滚动
+            }
+        };
+        recvArea.setPreferredSize(null);
         recvArea.setEditable(false);
         recvArea.setBackground(JBColor.WHITE);
         recvArea.setFont(recvArea.getFont().deriveFont(12f));
-        JBScrollPane recvSp = new JBScrollPane(recvArea);
+
+        recvSp = new JBScrollPane(recvArea);
         recvSp.setMinimumSize(JBUI.size(100, 100));
+        recvSp.setPreferredSize(null);
 
         // 发送区
         sendArea = new JBTextArea();
@@ -61,7 +76,7 @@ public class SerialTerminalPanel {
         sendSp.setMinimumSize(JBUI.size(100, 60));
 
         // Splitter，垂直分割，70%接收，30%发送
-        Splitter splitter = new Splitter(true, 0.7f);
+        splitter = new Splitter(true, 0.7f);
         splitter.setFirstComponent(recvSp);
         splitter.setSecondComponent(sendSp);
         root.add(splitter, BorderLayout.CENTER);
@@ -127,6 +142,15 @@ public class SerialTerminalPanel {
             }
         });
 
+        // 监听 root 尺寸变化和 splitter 分割比例变化，动态限制 recvSp 最大高度
+        root.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                adjustRecvScrollPaneMaxHeight();
+            }
+        });
+        splitter.addPropertyChangeListener("proportion", evt -> adjustRecvScrollPaneMaxHeight());
+
         initPort(name, baud, dataBits, parity, stopBits);
 
         if (port != null && port.isOpen()) {
@@ -135,6 +159,33 @@ public class SerialTerminalPanel {
                 handleTimer(true);
             }
         }
+
+        SwingUtilities.invokeLater(this::adjustRecvScrollPaneMaxHeight);
+    }
+
+    private void adjustRecvScrollPaneMaxHeight() {
+        SwingUtilities.invokeLater(() -> {
+            int rootHeight = root.getHeight();
+            if (rootHeight <= 0) return;
+
+            int margin = JBUI.scale(40);
+            int maxHeight = rootHeight - margin;
+            if (maxHeight < 100) maxHeight = 100;
+
+            float proportion = splitter.getProportion();
+            int splitHeight = (int) (rootHeight * proportion);
+
+            int targetHeight = Math.min(splitHeight, maxHeight);
+
+            Dimension pref = recvSp.getPreferredSize();
+            Dimension newPref = new Dimension(pref.width > 0 ? pref.width : 200, targetHeight);
+
+            recvSp.setMaximumSize(new Dimension(Integer.MAX_VALUE, maxHeight));
+            recvSp.setPreferredSize(newPref);
+
+            recvSp.revalidate();
+            recvSp.repaint();
+        });
     }
 
     public JBPanel<?> getPanel() {
@@ -196,54 +247,61 @@ public class SerialTerminalPanel {
             try {
                 doc.insertString(doc.getLength(), text, style);
                 recvArea.setCaretPosition(doc.getLength());
-            } catch (BadLocationException ex) {
-                ex.printStackTrace();
+            } catch (BadLocationException e) {
+                e.printStackTrace();
             }
         });
     }
 
     private void handleTimer(boolean start) {
+        if (timer != null) {
+            timer.stop();
+            timer = null;
+        }
         if (start) {
-            if (timer != null) timer.stop();
+            int interval;
             try {
-                int interval = Integer.parseInt(intervalField.getText().trim());
-                timer = new Timer(interval, e -> send());
-                timer.start();
+                interval = Integer.parseInt(intervalField.getText());
+                if (interval < 50) interval = 50;
             } catch (NumberFormatException e) {
-                Messages.showErrorDialog("定时间隔无效", "错误");
+                interval = 1000;
             }
-        } else {
-            if (timer != null) {
-                timer.stop();
-                timer = null;
-            }
+            timer = new Timer(interval, e -> send());
+            timer.start();
         }
     }
 
-    public void closePort() {
-        if (timer != null) timer.stop();
+    private void closePort() {
+        if (timer != null) {
+            timer.stop();
+            timer = null;
+        }
         if (port != null && port.isOpen()) {
-            port.removeDataListener();
             port.closePort();
         }
     }
 
-    private String toHex(byte[] bs) {
+    private String toHex(byte[] bytes) {
         StringBuilder sb = new StringBuilder();
-        for (byte b : bs) sb.append(String.format("%02X ", b));
+        for (byte b : bytes) {
+            sb.append(String.format("%02X ", b));
+        }
         return sb.toString().trim();
     }
 
-    private byte[] hexToBytes(String s) {
-        int len = s.length();
-        byte[] r = new byte[len / 2];
-        for (int i = 0; i < len; i += 2)
-            r[i / 2] = (byte) ((Character.digit(s.charAt(i), 16) << 4)
-                    + Character.digit(s.charAt(i + 1), 16));
-        return r;
+    private byte[] hexToBytes(String hex) {
+        int len = hex.length();
+        if ((len & 1) != 0) throw new IllegalArgumentException("Hex string length must be even");
+        byte[] data = new byte[len / 2];
+        for (int i = 0; i < len; i += 2) {
+            int val = Integer.parseInt(hex.substring(i, i + 2), 16);
+            data[i / 2] = (byte) val;
+        }
+        return data;
     }
 
     public boolean openPort() {
-        return port != null && port.isOpen();
+        return port != null && port.openPort();
     }
+
 }
