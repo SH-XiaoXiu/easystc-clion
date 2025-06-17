@@ -12,7 +12,6 @@ import java.io.File;
 
 public class SerialToolWindowFactory implements ToolWindowFactory, DumbAware {
 
-
     @Override
     public boolean shouldBeAvailable(@NotNull Project project) {
         return hasEasyStcConfig(project);
@@ -24,9 +23,17 @@ public class SerialToolWindowFactory implements ToolWindowFactory, DumbAware {
             return;
         }
 
+        // 串口工具
         SerialToolWindow serialToolWindow = new SerialToolWindow();
-        Content content = ContentFactory.getInstance().createContent(serialToolWindow.getMainPanel(), "串口工具", false);
-        toolWindow.getContentManager().addContent(content);
+        Content serialContent = ContentFactory.getInstance().createContent(
+                serialToolWindow.getMainPanel(), "串口工具", false);
+        toolWindow.getContentManager().addContent(serialContent);
+
+        // 烧录工具
+        FlashToolWindow flashToolWindow = new FlashToolWindow();
+        Content flashContent = ContentFactory.getInstance().createContent(
+                flashToolWindow.getContent(), "烧录工具", false);
+        toolWindow.getContentManager().addContent(flashContent);
     }
 
     private boolean hasEasyStcConfig(Project project) {
