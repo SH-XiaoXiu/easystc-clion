@@ -106,7 +106,19 @@ public class FlashToolWindow {
         logArea.setEditable(false);
         logArea.setLineWrap(true);
         logArea.setWrapStyleWord(true);
-        logWrapper.add(new JScrollPane(logArea), BorderLayout.CENTER);
+        JBScrollPane logScrollPane = new JBScrollPane(logArea);
+        logWrapper.add(logScrollPane, BorderLayout.CENTER);
+
+        logScrollPane.addMouseWheelListener(e -> {
+            if (e.isControlDown()) {
+                Font f = logArea.getFont();
+                float newSize = f.getSize2D() + (e.getWheelRotation() < 0 ? 1 : -1);
+                newSize = Math.max(8, Math.min(newSize, 48));
+                logArea.setFont(f.deriveFont(newSize));
+                e.consume();  // 阻止默认滚动，只在Ctrl+滚轮调整字体大小时阻止滚动
+            }
+            // 不按Ctrl时不调用consume，默认滚动生效
+        });
 
         // 使用 OnePixelSplitter 垂直分割上下区域，初始比例 0.5
         OnePixelSplitter splitter = new OnePixelSplitter(true, 0.5f);
@@ -115,15 +127,18 @@ public class FlashToolWindow {
 
         mainPanel.add(splitter, BorderLayout.CENTER);
 
+
         // Ctrl + 滚轮改变日志字体大小
-        logArea.addMouseWheelListener(e -> {
-            if (e.isControlDown()) {
-                Font f = logArea.getFont();
-                float newSize = f.getSize2D() + (e.getWheelRotation() < 0 ? 1 : -1);
-                newSize = Math.max(8, Math.min(newSize, 48));
-                logArea.setFont(f.deriveFont(newSize));
-            }
-        });
+//        logArea.addMouseWheelListener(e -> {
+//            if (e.isControlDown()) {
+//                Font f = logArea.getFont();
+//                float newSize = f.getSize2D() + (e.getWheelRotation() < 0 ? 1 : -1);
+//                newSize = Math.max(8, Math.min(newSize, 48));
+//                logArea.setFont(f.deriveFont(newSize));
+//                e.consume();  // 阻止默认滚动
+//            }
+//            // else 不做任何操作，也不会阻止事件
+//        });
 
         // 事件绑定
         refreshPorts();
