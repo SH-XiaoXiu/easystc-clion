@@ -49,23 +49,28 @@ public class SerialTerminalPanel {
         // 接收区
         recvArea = new JTextPane() {
             @Override
+            public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                int maxHeight = recvSp != null && recvSp.getHeight() > 0 ? recvSp.getHeight() : 200;
+                if (d.height > maxHeight) d.height = maxHeight;
+                if (d.height < 20) d.height = 20; // 最小一行高度
+                return d;
+            }
+            @Override
             public boolean getScrollableTracksViewportWidth() {
                 return true;
             }
-
             @Override
             public boolean getScrollableTracksViewportHeight() {
-                return false; // 允许垂直滚动
+                return false;
             }
         };
-        recvArea.setPreferredSize(null);
         recvArea.setEditable(false);
         recvArea.setBackground(JBColor.WHITE);
         recvArea.setFont(recvArea.getFont().deriveFont(12f));
 
         recvSp = new JBScrollPane(recvArea);
-        recvSp.setMinimumSize(JBUI.size(100, 100));
-        recvSp.setPreferredSize(null);
+        recvSp.setMinimumSize(JBUI.size(60, 20));
 
         // 发送区
         sendArea = new JBTextArea();
@@ -73,15 +78,16 @@ public class SerialTerminalPanel {
         sendArea.setLineWrap(true);
         sendArea.setWrapStyleWord(true);
         JBScrollPane sendSp = new JBScrollPane(sendArea);
-        sendSp.setMinimumSize(JBUI.size(100, 60));
+        sendSp.setMinimumSize(JBUI.size(60, 20));
+        sendArea.setPreferredSize(new Dimension(sendArea.getPreferredSize().width,
+                sendArea.getFontMetrics(sendArea.getFont()).getHeight() + 4));
 
-        // Splitter，垂直分割，70%接收，30%发送
         splitter = new Splitter(true, 0.7f);
         splitter.setFirstComponent(recvSp);
         splitter.setSecondComponent(sendSp);
         root.add(splitter, BorderLayout.CENTER);
 
-        // 按钮面板用WrapLayout支持自动换行
+        // 操作面板
         JBPanel<?> op = new JBPanel<>();
         op.setLayout(new WrapLayout(FlowLayout.LEFT, 10, 5));
 
@@ -107,7 +113,7 @@ public class SerialTerminalPanel {
 
         root.add(op, BorderLayout.SOUTH);
 
-        // Ctrl+滚轮字体缩放
+        // Ctrl + 滚轮字体缩放
         recvSp.addMouseWheelListener(e -> {
             if (e.isControlDown()) {
                 Font f = recvArea.getFont();
@@ -142,17 +148,28 @@ public class SerialTerminalPanel {
             }
         });
 
-        // 监听 root 尺寸变化和 splitter 分割比例变化，动态限制 recvSp 最大高度
         root.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
                 adjustRecvScrollPaneMaxHeight();
             }
         });
-        splitter.addPropertyChangeListener("proportion", evt -> adjustRecvScrollPaneMaxHeight());
+
+        splitter.addPropertyChangeListener("proportion", evt -> {
+            SwingUtilities.invokeLater(() -> {
+                float proportion = splitter.getProportion();
+                float minP = 0.05f;
+                float maxP = 0.95f;
+                if (proportion < minP) splitter.setProportion(minP);
+                else if (proportion > maxP) splitter.setProportion(maxP);
+                adjustRecvScrollPaneMaxHeight();
+
+                JScrollBar vsb = recvSp.getVerticalScrollBar();
+                vsb.setValue(vsb.getMaximum());
+            });
+        });
 
         initPort(name, baud, dataBits, parity, stopBits);
-
         if (port != null && port.isOpen()) {
             startListening();
             if (autoSend.isSelected()) {
@@ -172,24 +189,17 @@ public class SerialTerminalPanel {
             int maxHeight = rootHeight - margin;
             if (maxHeight < 100) maxHeight = 100;
 
-            float proportion = splitter.getProportion();
-            int splitHeight = (int) (rootHeight * proportion);
+            int splitHeight = (int) (rootHeight * splitter.getProportion());
 
             int targetHeight = Math.min(splitHeight, maxHeight);
 
-            Dimension pref = recvSp.getPreferredSize();
-            Dimension newPref = new Dimension(pref.width > 0 ? pref.width : 200, targetHeight);
-
-            recvSp.setMaximumSize(new Dimension(Integer.MAX_VALUE, maxHeight));
-            recvSp.setPreferredSize(newPref);
+            recvSp.setMaximumSize(new Dimension(Integer.MAX_VALUE, targetHeight));
+            recvSp.setPreferredSize(new Dimension(0, targetHeight)); // 宽度 0 表示随容器宽度撑开
+            recvSp.setMinimumSize(new Dimension(50, 20));
 
             recvSp.revalidate();
             recvSp.repaint();
         });
-    }
-
-    public JBPanel<?> getPanel() {
-        return root;
     }
 
     private void initPort(String name, int baud, int db, int pr, int sb) {
@@ -281,27 +291,29 @@ public class SerialTerminalPanel {
         }
     }
 
-    private String toHex(byte[] bytes) {
+    private static String toHex(byte[] bytes) {
         StringBuilder sb = new StringBuilder();
-        for (byte b : bytes) {
-            sb.append(String.format("%02X ", b));
-        }
+        for (byte b : bytes) sb.append(String.format("%02X ", b));
         return sb.toString().trim();
     }
 
-    private byte[] hexToBytes(String hex) {
+    private static byte[] hexToBytes(String hex) {
         int len = hex.length();
-        if ((len & 1) != 0) throw new IllegalArgumentException("Hex string length must be even");
+        if (len % 2 != 0) throw new IllegalArgumentException("hex string length must be even");
         byte[] data = new byte[len / 2];
         for (int i = 0; i < len; i += 2) {
-            int val = Integer.parseInt(hex.substring(i, i + 2), 16);
-            data[i / 2] = (byte) val;
+            data[i / 2] = (byte) ((Character.digit(hex.charAt(i), 16) << 4)
+                    + Character.digit(hex.charAt(i + 1), 16));
         }
         return data;
     }
 
-    public boolean openPort() {
-        return port != null && port.openPort();
+    public JBPanel<?> getPanel() {
+        return root;
+    }
+
+    public boolean isOpen() {
+        return port != null && port.isOpen();
     }
 
 }

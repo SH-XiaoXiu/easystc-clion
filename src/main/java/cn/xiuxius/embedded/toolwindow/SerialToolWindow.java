@@ -200,7 +200,7 @@ public class SerialToolWindow {
 
         terminalHolder[0] = terminal;
 
-        if (terminal.openPort()) {
+        if (terminal.isOpen()) {
             terminals.add(terminal);
             terminalContainer.add(terminal.getPanel());
             updateTerminalLayout();
