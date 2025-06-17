@@ -26,12 +26,13 @@ public class SerialTerminalPanel {
     private Timer timer;
     private SerialPort port;
     private final Splitter splitter;
-    private final JBScrollPane recvSp;
+    private final JBScrollPane recvSp, sendSp;
 
     public SerialTerminalPanel(String name, int baud, int dataBits, int parity, int stopBits, Runnable onClose) {
         root = new JBPanel<>(new BorderLayout(6, 6));
         root.setBorder(JBUI.Borders.empty(10));
         root.setBackground(JBColor.PanelBackground);
+        root.setPreferredSize(new Dimension(150, 400)); // 你可以根据需要设置默认大小
 
         // Header
         JBPanel<?> hdr = new JBPanel<>(new BorderLayout(6, 6));
@@ -49,14 +50,6 @@ public class SerialTerminalPanel {
         // 接收区
         recvArea = new JTextPane() {
             @Override
-            public Dimension getPreferredSize() {
-                Dimension d = super.getPreferredSize();
-                int maxHeight = recvSp != null && recvSp.getHeight() > 0 ? recvSp.getHeight() : 200;
-                if (d.height > maxHeight) d.height = maxHeight;
-                if (d.height < 20) d.height = 20; // 最小一行高度
-                return d;
-            }
-            @Override
             public boolean getScrollableTracksViewportWidth() {
                 return true;
             }
@@ -67,24 +60,47 @@ public class SerialTerminalPanel {
         };
         recvArea.setEditable(false);
         recvArea.setBackground(JBColor.WHITE);
-        recvArea.setFont(recvArea.getFont().deriveFont(12f));
-
+        recvArea.setFont(recvArea.getFont().deriveFont(14f));
         recvSp = new JBScrollPane(recvArea);
-        recvSp.setMinimumSize(JBUI.size(60, 20));
+        recvSp.setMinimumSize(new Dimension(10, getLineHeight(recvArea)));
+        recvSp.setPreferredSize(new Dimension(0, 200));
+        recvSp.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
         // 发送区
         sendArea = new JBTextArea();
-        sendArea.setFont(sendArea.getFont().deriveFont(12f));
+        sendArea.setFont(sendArea.getFont().deriveFont(14f));
         sendArea.setLineWrap(true);
         sendArea.setWrapStyleWord(true);
-        JBScrollPane sendSp = new JBScrollPane(sendArea);
-        sendSp.setMinimumSize(JBUI.size(60, 20));
-        sendArea.setPreferredSize(new Dimension(sendArea.getPreferredSize().width,
-                sendArea.getFontMetrics(sendArea.getFont()).getHeight() + 4));
+        sendSp = new JBScrollPane(sendArea);
+        sendSp.setMinimumSize(new Dimension(10, getLineHeight(sendArea)));
+        sendSp.setPreferredSize(new Dimension(0, getLineHeight(sendArea) * 3));
+        sendSp.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
+        // Splitter：垂直分割
         splitter = new Splitter(true, 0.7f);
         splitter.setFirstComponent(recvSp);
         splitter.setSecondComponent(sendSp);
+
+        // 监听root大小，调整最大高度限制
+        root.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                updateSizeLimits();
+            }
+        });
+
+        // 限制 splitter 拖动比例，防止一边太小或太大
+        splitter.addPropertyChangeListener("proportion", evt -> {
+            double proportion = splitter.getProportion();
+            double minProp = (double)getLineHeight(recvArea) / root.getHeight();
+            double maxProp = 1.0 - (double)getLineHeight(sendArea) / root.getHeight();
+            if (proportion < minProp) {
+                splitter.setProportion((float) minProp);
+            } else if (proportion > maxProp) {
+                splitter.setProportion((float) maxProp);
+            }
+        });
+
         root.add(splitter, BorderLayout.CENTER);
 
         // 操作面板
@@ -119,6 +135,7 @@ public class SerialTerminalPanel {
                 Font f = recvArea.getFont();
                 float size = f.getSize2D() + (e.getWheelRotation() < 0 ? 1 : -1);
                 recvArea.setFont(f.deriveFont(Math.max(8, size)));
+                updateSizeLimits();
             }
         });
         sendSp.addMouseWheelListener(e -> {
@@ -126,6 +143,7 @@ public class SerialTerminalPanel {
                 Font f = sendArea.getFont();
                 float size = f.getSize2D() + (e.getWheelRotation() < 0 ? 1 : -1);
                 sendArea.setFont(f.deriveFont(Math.max(8, size)));
+                updateSizeLimits();
             }
         });
 
@@ -148,27 +166,6 @@ public class SerialTerminalPanel {
             }
         });
 
-        root.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                adjustRecvScrollPaneMaxHeight();
-            }
-        });
-
-        splitter.addPropertyChangeListener("proportion", evt -> {
-            SwingUtilities.invokeLater(() -> {
-                float proportion = splitter.getProportion();
-                float minP = 0.05f;
-                float maxP = 0.95f;
-                if (proportion < minP) splitter.setProportion(minP);
-                else if (proportion > maxP) splitter.setProportion(maxP);
-                adjustRecvScrollPaneMaxHeight();
-
-                JScrollBar vsb = recvSp.getVerticalScrollBar();
-                vsb.setValue(vsb.getMaximum());
-            });
-        });
-
         initPort(name, baud, dataBits, parity, stopBits);
         if (port != null && port.isOpen()) {
             startListening();
@@ -176,30 +173,38 @@ public class SerialTerminalPanel {
                 handleTimer(true);
             }
         }
-
-        SwingUtilities.invokeLater(this::adjustRecvScrollPaneMaxHeight);
     }
 
-    private void adjustRecvScrollPaneMaxHeight() {
-        SwingUtilities.invokeLater(() -> {
-            int rootHeight = root.getHeight();
-            if (rootHeight <= 0) return;
+    private void updateSizeLimits() {
+        int rootHeight = root.getHeight();
+        if (rootHeight <= 0) return;
 
-            int margin = JBUI.scale(40);
-            int maxHeight = rootHeight - margin;
-            if (maxHeight < 100) maxHeight = 100;
+        int maxHeight = (int)(rootHeight * 0.95);
 
-            int splitHeight = (int) (rootHeight * splitter.getProportion());
+        int recvMinHeight = getLineHeight(recvArea);
+        int sendMinHeight = getLineHeight(sendArea);
 
-            int targetHeight = Math.min(splitHeight, maxHeight);
+        recvSp.setMinimumSize(new Dimension(10, recvMinHeight));
+        sendSp.setMinimumSize(new Dimension(10, sendMinHeight));
 
-            recvSp.setMaximumSize(new Dimension(Integer.MAX_VALUE, targetHeight));
-            recvSp.setPreferredSize(new Dimension(0, targetHeight)); // 宽度 0 表示随容器宽度撑开
-            recvSp.setMinimumSize(new Dimension(50, 20));
+        recvSp.setMaximumSize(new Dimension(Integer.MAX_VALUE, maxHeight));
+        sendSp.setMaximumSize(new Dimension(Integer.MAX_VALUE, maxHeight));
 
-            recvSp.revalidate();
-            recvSp.repaint();
-        });
+        // 重新设置 splitter 限制
+        double minProp = (double)recvMinHeight / rootHeight;
+        double maxProp = 1.0 - (double)sendMinHeight / rootHeight;
+        double prop = splitter.getProportion();
+        if (prop < minProp) prop = minProp;
+        if (prop > maxProp) prop = maxProp;
+        splitter.setProportion((float) prop);
+
+        root.revalidate();
+        root.repaint();
+    }
+
+    private int getLineHeight(JTextComponent area) {
+        FontMetrics fm = area.getFontMetrics(area.getFont());
+        return fm.getHeight() + 4; // 4像素padding，保证有点空隙
     }
 
     private void initPort(String name, int baud, int db, int pr, int sb) {
@@ -315,5 +320,4 @@ public class SerialTerminalPanel {
     public boolean isOpen() {
         return port != null && port.isOpen();
     }
-
 }
