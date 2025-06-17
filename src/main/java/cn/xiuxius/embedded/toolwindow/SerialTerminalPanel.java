@@ -15,6 +15,8 @@ import javax.swing.text.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 public class SerialTerminalPanel {
     private final JBPanel<?> root;
@@ -53,6 +55,7 @@ public class SerialTerminalPanel {
             public boolean getScrollableTracksViewportWidth() {
                 return true;
             }
+
             @Override
             public boolean getScrollableTracksViewportHeight() {
                 return false;
@@ -92,8 +95,8 @@ public class SerialTerminalPanel {
         // 限制 splitter 拖动比例，防止一边太小或太大
         splitter.addPropertyChangeListener("proportion", evt -> {
             double proportion = splitter.getProportion();
-            double minProp = (double)getLineHeight(recvArea) / root.getHeight();
-            double maxProp = 1.0 - (double)getLineHeight(sendArea) / root.getHeight();
+            double minProp = (double) getLineHeight(recvArea) / root.getHeight();
+            double maxProp = 1.0 - (double) getLineHeight(sendArea) / root.getHeight();
             if (proportion < minProp) {
                 splitter.setProportion((float) minProp);
             } else if (proportion > maxProp) {
@@ -179,7 +182,7 @@ public class SerialTerminalPanel {
         int rootHeight = root.getHeight();
         if (rootHeight <= 0) return;
 
-        int maxHeight = (int)(rootHeight * 0.95);
+        int maxHeight = (int) (rootHeight * 0.95);
 
         int recvMinHeight = getLineHeight(recvArea);
         int sendMinHeight = getLineHeight(sendArea);
@@ -191,8 +194,8 @@ public class SerialTerminalPanel {
         sendSp.setMaximumSize(new Dimension(Integer.MAX_VALUE, maxHeight));
 
         // 重新设置 splitter 限制
-        double minProp = (double)recvMinHeight / rootHeight;
-        double maxProp = 1.0 - (double)sendMinHeight / rootHeight;
+        double minProp = (double) recvMinHeight / rootHeight;
+        double maxProp = 1.0 - (double) sendMinHeight / rootHeight;
         double prop = splitter.getProportion();
         if (prop < minProp) prop = minProp;
         if (prop > maxProp) prop = maxProp;
@@ -232,8 +235,9 @@ public class SerialTerminalPanel {
                 byte[] buf = new byte[available];
                 int read = port.readBytes(buf, buf.length);
                 if (read > 0) {
+                    String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss.SSS"));
                     String txt = hexRecv.isSelected() ? toHex(buf) : new String(buf, 0, read, StandardCharsets.UTF_8);
-                    append("-> " + txt + "\n", JBColor.GREEN);
+                    append("[" + time + "] " + txt + "\n", JBColor.GREEN);
                 }
             }
         });
@@ -250,8 +254,8 @@ public class SerialTerminalPanel {
             Messages.showErrorDialog("发送数据格式错误", "错误");
             return;
         }
-        port.writeBytes(d, d.length);
         append("<- " + (hexSend.isSelected() ? toHex(d) : t) + "\n", JBColor.BLUE);
+        port.writeBytes(d, d.length);
     }
 
     private void append(String text, Color color) {
