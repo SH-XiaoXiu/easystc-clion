@@ -3,6 +3,7 @@ package cn.xiuxius.embedded.toolwindow;
 import com.fazecast.jSerialComm.SerialPort;
 import com.fazecast.jSerialComm.SerialPortDataListener;
 import com.fazecast.jSerialComm.SerialPortEvent;
+import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.Splitter;
 import com.intellij.ui.JBColor;
@@ -14,9 +15,11 @@ import javax.swing.*;
 import javax.swing.text.*;
 import java.awt.*;
 import java.awt.event.*;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 
 public class SerialTerminalPanel {
     private final JBPanel<?> root;
@@ -29,6 +32,7 @@ public class SerialTerminalPanel {
     private SerialPort port;
     private final Splitter splitter;
     private final JBScrollPane recvSp, sendSp;
+    private final JComboBox<Charset> encodingBox;
 
     public SerialTerminalPanel(String name, int baud, int dataBits, int parity, int stopBits, Runnable onClose) {
         root = new JBPanel<>(new BorderLayout(6, 6));
@@ -36,17 +40,51 @@ public class SerialTerminalPanel {
         root.setBackground(JBColor.PanelBackground);
         root.setPreferredSize(new Dimension(150, 400)); // 你可以根据需要设置默认大小
 
-        // Header
+        // 标题栏 Panel
         JBPanel<?> hdr = new JBPanel<>(new BorderLayout(6, 6));
+        hdr.setOpaque(false);
+
+// 串口名称 Label（左侧）
         JBLabel lbl = new JBLabel("串口：" + name);
         lbl.setFont(lbl.getFont().deriveFont(Font.BOLD));
+        hdr.add(lbl, BorderLayout.WEST);
+
+// 右侧区域：编码选择 + 关闭按钮
+        JBPanel<?> rightPanel = new JBPanel<>(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        rightPanel.setOpaque(false);
+
+// 编码选择下拉框（每个面板独立）
+        ArrayList<Charset> charsetList = new ArrayList<>();
+        charsetList.add(null); // 平台默认
+        charsetList.add(StandardCharsets.UTF_8);
+        charsetList.add(StandardCharsets.ISO_8859_1);
+        charsetList.add(StandardCharsets.US_ASCII);
+        charsetList.add(Charset.forName("GBK"));
+        encodingBox = new ComboBox<>(charsetList.toArray(new Charset[0]));
+        encodingBox.setPreferredSize(new Dimension(120, 28)); // 宽 120，高 28
+        encodingBox.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                String display = (value == null) ? "平台默认" : ((Charset) value).name();
+                return super.getListCellRendererComponent(list, display, index, isSelected, cellHasFocus);
+            }
+        });
+        encodingBox.setSelectedIndex(0); // 默认选择平台默认
+
         JButton closeBtn = new JButton("关闭");
         closeBtn.addActionListener(e -> {
             closePort();
             onClose.run();
         });
-        hdr.add(lbl, BorderLayout.WEST);
-        hdr.add(closeBtn, BorderLayout.EAST);
+
+        rightPanel.add(new JLabel("编码："));
+        rightPanel.add(encodingBox);
+        rightPanel.add(closeBtn);
+
+        // 添加右侧面板到标题栏
+        hdr.add(rightPanel, BorderLayout.EAST);
+
+        // 添加标题栏到 root
         root.add(hdr, BorderLayout.NORTH);
 
         // 接收区
@@ -236,7 +274,7 @@ public class SerialTerminalPanel {
                 int read = port.readBytes(buf, buf.length);
                 if (read > 0) {
                     String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss.SSS"));
-                    String txt = hexRecv.isSelected() ? toHex(buf) : new String(buf, 0, read, StandardCharsets.UTF_8);
+                    String txt = hexRecv.isSelected() ? toHex(buf) : new String(buf, 0, read, getSelectedCharset());
                     append("[" + time + "] -> " + txt + "\n", JBColor.GREEN);
                 }
             }
@@ -324,4 +362,10 @@ public class SerialTerminalPanel {
     public boolean isOpen() {
         return port != null && port.isOpen();
     }
+
+    private Charset getSelectedCharset() {
+        Charset cs = (Charset) encodingBox.getSelectedItem();
+        return cs != null ? cs : Charset.defaultCharset();
+    }
+
 }
