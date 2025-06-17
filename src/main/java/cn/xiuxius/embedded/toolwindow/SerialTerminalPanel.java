@@ -237,7 +237,7 @@ public class SerialTerminalPanel {
                 if (read > 0) {
                     String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss.SSS"));
                     String txt = hexRecv.isSelected() ? toHex(buf) : new String(buf, 0, read, StandardCharsets.UTF_8);
-                    append("[" + time + "] " + txt + "\n", JBColor.GREEN);
+                    append("[" + time + "] -> " + txt + "\n", JBColor.GREEN);
                 }
             }
         });
