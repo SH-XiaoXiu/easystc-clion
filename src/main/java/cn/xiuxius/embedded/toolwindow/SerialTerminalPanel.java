@@ -44,16 +44,12 @@ public class SerialTerminalPanel {
         JBPanel<?> hdr = new JBPanel<>(new BorderLayout(6, 6));
         hdr.setOpaque(false);
 
-// 串口名称 Label（左侧）
+        // 串口名称 Label（左侧）
         JBLabel lbl = new JBLabel("串口：" + name);
         lbl.setFont(lbl.getFont().deriveFont(Font.BOLD));
         hdr.add(lbl, BorderLayout.WEST);
 
-// 右侧区域：编码选择 + 关闭按钮
-        JBPanel<?> rightPanel = new JBPanel<>(new FlowLayout(FlowLayout.RIGHT, 5, 0));
-        rightPanel.setOpaque(false);
-
-// 编码选择下拉框（每个面板独立）
+        // 编码选择下拉框初始化（先于使用）
         ArrayList<Charset> charsetList = new ArrayList<>();
         charsetList.add(null); // 平台默认
         charsetList.add(StandardCharsets.UTF_8);
@@ -61,28 +57,45 @@ public class SerialTerminalPanel {
         charsetList.add(StandardCharsets.US_ASCII);
         charsetList.add(Charset.forName("GBK"));
         encodingBox = new ComboBox<>(charsetList.toArray(new Charset[0]));
-        encodingBox.setPreferredSize(new Dimension(120, 28)); // 宽 120，高 28
+        encodingBox.setPreferredSize(new Dimension(90, 30));
         encodingBox.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                String display = (value == null) ? "平台默认" : ((Charset) value).name();
+                String display = (value == null) ? "默认" : ((Charset) value).name();
                 return super.getListCellRendererComponent(list, display, index, isSelected, cellHasFocus);
             }
         });
         encodingBox.setSelectedIndex(0); // 默认选择平台默认
 
+        // 右侧区域：编码选择 + 关闭按钮（垂直排列）
+        JBPanel<?> rightPanel = new JBPanel<>();
+        rightPanel.setLayout(new BoxLayout(rightPanel, BoxLayout.Y_AXIS));
+        rightPanel.setOpaque(false);
+
+// 编码选择面板
+        JBPanel<?> encodingPanel = new JBPanel<>(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        encodingPanel.setOpaque(false);
+        encodingPanel.add(new JLabel("编码"));
+        encodingPanel.add(encodingBox);
+
+// 关闭按钮面板
+        JBPanel<?> closePanel = new JBPanel<>(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        closePanel.setOpaque(false);
         JButton closeBtn = new JButton("关闭");
         closeBtn.addActionListener(e -> {
             closePort();
             onClose.run();
         });
+        closePanel.add(closeBtn);
 
-        rightPanel.add(new JLabel("编码："));
-        rightPanel.add(encodingBox);
-        rightPanel.add(closeBtn);
+// 组装右侧面板
+        rightPanel.add(encodingPanel);
+        rightPanel.add(Box.createVerticalStrut(5)); // 垂直间距
+        rightPanel.add(closePanel);
 
-        // 添加右侧面板到标题栏
+// 添加右侧面板到标题栏
         hdr.add(rightPanel, BorderLayout.EAST);
+
 
         // 添加标题栏到 root
         root.add(hdr, BorderLayout.NORTH);
