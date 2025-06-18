@@ -15,9 +15,9 @@ repositories {
 
 dependencies {
     intellijPlatform {
-        create("IC", "2025.1")
+        clion("2025.1")
         testFramework(org.jetbrains.intellij.platform.gradle.TestFrameworkType.Platform)
-        //bundledPlugin("com.intellij.java") // 需要时打开
+        bundledPlugin("com.intellij.clion")
     }
     implementation("com.fazecast:jSerialComm:2.11.0")
 }
