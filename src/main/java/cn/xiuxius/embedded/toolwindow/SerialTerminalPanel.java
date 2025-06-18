@@ -155,7 +155,13 @@ public class SerialTerminalPanel {
         intervalField.setText("1000");
         intervalField.setEnabled(false);
 
-        autoSend.addActionListener(e -> intervalField.setEnabled(autoSend.isSelected()));
+        autoSend.addActionListener(e -> {
+            boolean selected = autoSend.isSelected();
+            intervalField.setEnabled(selected);
+            if (!selected) {
+                handleTimer(false);  // 取消勾选时停止定时器
+            }
+        });
 
         JButton sendBtn = new JButton("发送");
         JButton clearBtn = new JButton("清除");
