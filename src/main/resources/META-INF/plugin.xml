@@ -33,6 +33,7 @@
             icon="/icons/logo.png"
             secondary="true"
     />
+    <iconProvider implementation="cn.xiuxius.embedded.EasySTCIcons"/>
   </extensions>
 
 </idea-plugin>

@@ -1,13 +1,33 @@
 package cn.xiuxius.embedded;
 
+import com.intellij.ide.IconProvider;
 import com.intellij.openapi.util.IconLoader;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import java.awt.*;
 
-public class EasySTCIcons {
+public class EasySTCIcons extends IconProvider {
     private static final Icon rawRunIcon = IconLoader.getIcon("/icons/logo.png", EasySTCIcons.class);
     public static final Icon RUN_ICON = new ScaledIcon(rawRunIcon, 22, 22);  // 你想要的大小
+    public static final Icon LOGO_ICON = new ScaledIcon(rawRunIcon, 20, 20);
+
+
+    @Override
+    public @Nullable Icon getIcon(@NotNull PsiElement psiElement, int flags) {
+        // 先判断是不是文件类型的 PSI 元素
+        if (psiElement instanceof PsiFile file) {
+            VirtualFile vFile = file.getVirtualFile();
+            if (vFile != null && "easy-stc.yml".equals(vFile.getName())) {
+                return LOGO_ICON;
+            }
+        }
+        return null;
+    }
 
     public static class ScaledIcon implements Icon {
         private final Icon delegate;
