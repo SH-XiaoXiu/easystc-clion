@@ -20,13 +20,12 @@
   <vendor url="https://www.xiuxius.cn/easystc">A_XiaoXiu</vendor>
 
   <extensions defaultExtensionNs="com.intellij">
-    <!-- 1. 先注册你的TemplateContextType -->
 
     <!-- 2. 其他扩展点 -->
     <configurationType implementation="cn.xiuxius.embedded.EasySTCRunConfigurationType"/>
     <defaultLiveTemplates file="/liveTemplates/STC8G-8H.xml"/>
     <liveTemplateContext implementation="cn.xiuxius.embedded.livetemplate.GlobalScopeContextType" contextId="STC_GLOBAL"/>
-    <liveTemplateContext implementation="cn.xiuxius.embedded.livetemplate.ExpressionContextType" contextId="STC_EX"/>
+    <liveTemplateContext implementation="cn.xiuxius.embedded.livetemplate.FunctionScopeContextType" contextId="STC_EX"/>
     <toolWindow
             id="EastSTC"
             anchor="right"
