@@ -1,39 +1,41 @@
 <idea-plugin>
 
-  <id>org.intellij.sdk.runConfiguration</id>
-  <name>EasySTC for CLion</name>
+    <id>org.intellij.sdk.runConfiguration</id>
+    <name>EasySTC for CLion</name>
 
-  <!-- 依赖，保证扩展点可以识别 -->
-  <depends>com.intellij.modules.clion</depends>
-  <depends>com.intellij.clion</depends>
+    <!-- 依赖，保证扩展点可以识别 -->
+    <depends>com.intellij.modules.clion</depends>
+    <depends>com.intellij.clion</depends>
 
-  <description>
-    <![CDATA[
+    <description>
+        <![CDATA[
       Make STC development more modern.
       <br>
       See the
       <a href="https://www.xiuxius.cn/easystc">EasySTC</a>
       for more information.
     ]]>
-  </description>
+    </description>
 
-  <vendor url="https://www.xiuxius.cn/easystc">A_XiaoXiu</vendor>
+    <vendor url="https://www.xiuxius.cn/easystc">A_XiaoXiu</vendor>
 
-  <extensions defaultExtensionNs="com.intellij">
-
-    <!-- 2. 其他扩展点 -->
-    <configurationType implementation="cn.xiuxius.embedded.EasySTCRunConfigurationType"/>
-    <defaultLiveTemplates file="/liveTemplates/STC8G-8H.xml"/>
-    <liveTemplateContext implementation="cn.xiuxius.embedded.livetemplate.GlobalScopeContextType" contextId="STC_GLOBAL"/>
-    <liveTemplateContext implementation="cn.xiuxius.embedded.livetemplate.FunctionScopeContextType" contextId="STC_EX"/>
-    <toolWindow
-            id="EastSTC"
-            anchor="right"
-            factoryClass="cn.xiuxius.embedded.toolwindow.SerialToolWindowFactory"
-            icon="/icons/logo.png"
-            secondary="true"
-    />
-    <iconProvider implementation="cn.xiuxius.embedded.EasySTCIcons"/>
-  </extensions>
+    <extensions defaultExtensionNs="com.intellij">
+        <directoryProjectGenerator implementation="cn.xiuxius.embedded.wizard.EasySTCProjectGenerator"/>
+        <!-- 2. 其他扩展点 -->
+        <configurationType implementation="cn.xiuxius.embedded.EasySTCRunConfigurationType"/>
+        <defaultLiveTemplates file="/liveTemplates/STC8G-8H.xml"/>
+        <liveTemplateContext implementation="cn.xiuxius.embedded.livetemplate.GlobalScopeContextType"
+                             contextId="STC_GLOBAL"/>
+        <liveTemplateContext implementation="cn.xiuxius.embedded.livetemplate.FunctionScopeContextType"
+                             contextId="STC_EX"/>
+        <toolWindow
+                id="EastSTC"
+                anchor="right"
+                factoryClass="cn.xiuxius.embedded.toolwindow.SerialToolWindowFactory"
+                icon="/icons/logo.png"
+                secondary="true"
+        />
+        <iconProvider implementation="cn.xiuxius.embedded.EasySTCIcons"/>
+    </extensions>
 
 </idea-plugin>
