@@ -1,172 +1,69 @@
 package cn.xiuxius.embedded.wizard;
-
 import com.intellij.ide.util.projectWizard.SettingsStep;
-import com.intellij.openapi.fileChooser.FileChooser;
-import com.intellij.openapi.fileChooser.FileChooserDescriptor;
+import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.openapi.ui.ValidationInfo;
-import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.platform.ProjectGeneratorPeer;
+import com.intellij.platform.WebProjectGenerator;
 import com.intellij.util.containers.ContainerUtil;
-import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.FormBuilder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
-import java.awt.*;
 import java.util.List;
 
-public class EasySTCGeneratorPeer implements ProjectGeneratorPeer<EasySTCSettings> {
+public class EasySTCGeneratorPeer implements WebProjectGenerator.GeneratorPeer<EasySTCSettings> {
 
-    private final JTextField projectNameField = new JTextField(20);
-    private final JTextField keilPathField = new JTextField(20);
-    private final JTextField baseProjectFileField = new JTextField(20);
-
-
-    private final JPanel mainPanel;
-    private EasySTCSettings settings;
-
-    public JPanel getMainPanel() {
-        return mainPanel;
-    }
-
-    public void setSettings(EasySTCSettings settings) {
-        this.settings = settings;
-    }
+    private final List<WebProjectGenerator.SettingsStateListener> myStateListeners = ContainerUtil.createLockFreeCopyOnWriteList();
+    private final EasySTCSettingsPanel settingsPanel;
+    private final EasySTCSettings settings;
 
     public EasySTCGeneratorPeer(EasySTCSettings settings) {
         this.settings = settings;
-        mainPanel = new JPanel(new GridBagLayout());
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = JBUI.insets(4);
-        gbc.anchor = GridBagConstraints.WEST;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-
-        // Project Name Label
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.weightx = 0;
-        mainPanel.add(new JLabel("Project Name:"), gbc);
-
-        // Project Name Field
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
-        mainPanel.add(projectNameField, gbc);
-
-        // Keil Path Label
-        gbc.gridx = 0;
-        gbc.gridy++;
-        gbc.weightx = 0;
-        mainPanel.add(new JLabel("Keil Installation Path:"), gbc);
-
-        // Keil Path Field + Browse Button Panel
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
-        JPanel keilPanel = new JPanel(new BorderLayout());
-        keilPanel.add(keilPathField, BorderLayout.CENTER);
-        JButton browseKeilButton = new JButton("Browse...");
-        keilPanel.add(browseKeilButton, BorderLayout.EAST);
-        mainPanel.add(keilPanel, gbc);
-
-        // Base Project File Label
-        gbc.gridx = 0;
-        gbc.gridy++;
-        gbc.weightx = 0;
-        mainPanel.add(new JLabel("Base Project File:"), gbc);
-
-        // Base Project File Field + Browse Button Panel
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
-        JPanel baseFilePanel = new JPanel(new BorderLayout());
-        baseFilePanel.add(baseProjectFileField, BorderLayout.CENTER);
-        JButton browseBaseFileButton = new JButton("Browse...");
-        baseFilePanel.add(browseBaseFileButton, BorderLayout.EAST);
-        mainPanel.add(baseFilePanel, gbc);
-
-        // 初始化文本框
-        projectNameField.setText(settings.getProjectName());
-        keilPathField.setText(settings.getKeilPath());
-        baseProjectFileField.setText(settings.getBaseProjectFile());
-
-        // Keil Path Browse按钮事件
-        browseKeilButton.addActionListener(e -> {
-            FileChooserDescriptor descriptor = new FileChooserDescriptor(
-                    false, true, false, false, false, false); // 只能选文件夹
-            descriptor.setTitle("Select Keil Installation Folder");
-            descriptor.setDescription("Please select the Keil installation folder.");
-            FileChooser.chooseFile(descriptor, null, null, (VirtualFile file) -> {
-                if (file != null) {
-                    keilPathField.setText(file.getPath());
-                }
-            });
-        });
-
-        // Base Project File Browse按钮事件
-        browseBaseFileButton.addActionListener(e -> {
-            FileChooserDescriptor descriptor = new FileChooserDescriptor(
-                    true, false, false, false, false, false); // 只能选文件
-            descriptor.setTitle("Select Base Project File");
-            descriptor.setDescription("Please select the base project file.");
-            FileChooser.chooseFile(descriptor, null, null, (VirtualFile file) -> {
-                if (file != null) {
-                    baseProjectFileField.setText(file.getPath());
-                }
-            });
-        });
+        settingsPanel = new EasySTCSettingsPanel();
+        settingsPanel.projectNameField.setText(settings.getProjectName());
+        settingsPanel.keilPathField.setText(settings.getKeilPath());
+        settingsPanel.baseProjectFileField.setText(settings.getBaseProjectFile());
     }
 
-
-
     @Override
-    public @NotNull JComponent getComponent() {
-        return mainPanel;
+    public @NotNull JComponent getComponent(@NotNull TextFieldWithBrowseButton locationField, @NotNull Runnable checkValid) {
+        return FormBuilder.createFormBuilder()
+                .addLabeledComponent("Project name", settingsPanel.projectNameField)
+                .addLabeledComponent("Keil path", settingsPanel.keilPathField)
+                .addLabeledComponent("Base project file", settingsPanel.baseProjectFileField)
+                .getPanel();
     }
 
     @Override
     public void buildUI(@NotNull SettingsStep settingsStep) {
-        settingsStep.addSettingsField("Project name:", projectNameField);
-        settingsStep.addSettingsField("Keil installation path:", keilPathField);
-        settingsStep.addSettingsField("Base project file:", baseProjectFileField);
+        settingsStep.addSettingsField("Project name", settingsPanel.projectNameField);
+        settingsStep.addSettingsField("Keil path", settingsPanel.keilPathField);
+        settingsStep.addSettingsField("Base project file", settingsPanel.baseProjectFileField);
     }
 
     @Override
     public @Nullable ValidationInfo validate() {
-        // 项目名必填
-        String projectName = projectNameField.getText().trim();
-        if (projectName.isEmpty()) {
-            return new ValidationInfo("Project Name cannot be empty", projectNameField);
-        }
-        // Keil路径必填
-        String keilPath = keilPathField.getText().trim();
-        if (keilPath.isEmpty()) {
-            return new ValidationInfo("Keil Installation Path cannot be empty", keilPathField);
-        }
-        java.io.File keilDir = new java.io.File(keilPath);
-        if (!keilDir.exists() || !keilDir.isDirectory()) {
-            return new ValidationInfo("Keil Installation Path must be a valid directory", keilPathField);
-        }
-        // 检查 UV4\UV4.exe 是否存在
-        java.io.File uv4Exe = new java.io.File(keilDir, "UV4/UV4.exe");
-        if (!uv4Exe.exists() || !uv4Exe.isFile()) {
-            return new ValidationInfo("Keil directory must contain UV4\\UV4.exe", keilPathField);
-        }
+        String name = settingsPanel.projectNameField.getText().trim();
+        String keil = settingsPanel.keilPathField.getText().trim();
+        String baseFile = settingsPanel.baseProjectFileField.getText().trim();
 
-        // Base Project File 必填
-        String baseProjectFile = baseProjectFileField.getText().trim();
-        if (baseProjectFile.isEmpty()) {
-            return new ValidationInfo("Base Project File cannot be empty", baseProjectFileField);
+        if (name.isEmpty()) {
+            return new ValidationInfo("Project name cannot be empty.", settingsPanel.projectNameField);
         }
-        java.io.File baseFile = new java.io.File(baseProjectFile);
-        if (!baseFile.exists() || !baseFile.isFile()) {
-            return new ValidationInfo("Base Project File must exist", baseProjectFileField);
+        if (name.contains(" ")) {
+            return new ValidationInfo("Project name cannot contain spaces.", settingsPanel.projectNameField);
         }
-        // 后缀检查
-        if (!baseProjectFile.toLowerCase().endsWith(".uvproj")) {
-            return new ValidationInfo("Base Project File must have .uvproj extension", baseProjectFileField);
+        if (keil.isEmpty()) {
+            return new ValidationInfo("Keil path cannot be empty.", settingsPanel.keilPathField);
         }
-
-        return null; // 全部校验通过
+        if (baseFile.isEmpty()) {
+            return new ValidationInfo("Base project file cannot be empty.", settingsPanel.baseProjectFileField);
+        }
+        if (!baseFile.toLowerCase().endsWith(".uvproj")) {
+            return new ValidationInfo("Base project file must be a .uvproj file.", settingsPanel.baseProjectFileField);
+        }
+        return null;
     }
-
 
     @Override
     public boolean isBackgroundJobRunning() {
@@ -174,12 +71,15 @@ public class EasySTCGeneratorPeer implements ProjectGeneratorPeer<EasySTCSetting
     }
 
     @Override
-    public @NotNull EasySTCSettings getSettings() {
-        settings.setKeilPath(keilPathField.getText().trim());
-        settings.setProjectName(projectNameField.getText().trim());
-        settings.setBaseProjectFile(baseProjectFileField.getText().trim());
-        return settings;
+    public void addSettingsStateListener(WebProjectGenerator.@NotNull SettingsStateListener settingsStateListener) {
+        myStateListeners.add(settingsStateListener);
     }
 
-
+    @Override
+    public @NotNull EasySTCSettings getSettings() {
+        settings.setProjectName(settingsPanel.projectNameField.getText().trim());
+        settings.setKeilPath(settingsPanel.keilPathField.getText().trim());
+        settings.setBaseProjectFile(settingsPanel.baseProjectFileField.getText().trim());
+        return settings;
+    }
 }

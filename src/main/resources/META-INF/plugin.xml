@@ -20,7 +20,9 @@
     <vendor url="https://www.xiuxius.cn/easystc">A_XiaoXiu</vendor>
 
     <extensions defaultExtensionNs="com.intellij">
-        <directoryProjectGenerator implementation="cn.xiuxius.embedded.wizard.EasySTCProjectGenerator"/>
+<!--        <directoryProjectGenerator implementation="cn.xiuxius.embedded.wizard.EasySTCProjectGenerator"/>-->
+        <directoryProjectGenerator implementation="cn.xiuxius.embedded.projectGenerator.MeteorProjectTemplateGenerator"/>
+        <projectTemplatesFactory implementation="cn.xiuxius.embedded.projectGenerator.MeteorTemplatesFactory"/>
         <!-- 2. 其他扩展点 -->
         <configurationType implementation="cn.xiuxius.embedded.EasySTCRunConfigurationType"/>
         <defaultLiveTemplates file="/liveTemplates/STC8G-8H.xml"/>
