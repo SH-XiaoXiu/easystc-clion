@@ -94,4 +94,10 @@
       <option name="STC_GLOBAL" value="true" />
     </context>
   </template>
+  <template name="rtxtask" value="void simple_task() /** _task_ 1 **/ {&#10;    $END$&#10;}" description="RTX51 Task" toReformat="false" toShortenFQNames="true">
+    <context>
+      <option name="OC_STATEMENT_C" value="true" />
+      <option name="STC_GLOBAL" value="true" />
+    </context>
+  </template>
 </templateSet>

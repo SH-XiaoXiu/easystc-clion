@@ -10,6 +10,7 @@ import com.intellij.ui.JBColor;
 import com.intellij.ui.components.*;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.WrapLayout;
+import org.apache.commons.lang3.ArrayUtils;
 
 import javax.swing.*;
 import javax.swing.text.*;
@@ -25,7 +26,7 @@ public class SerialTerminalPanel {
     private final JBPanel<?> root;
     private final JTextPane recvArea;
     private final JBTextArea sendArea;
-    private final JBCheckBox hexSend, hexRecv;
+    private final JBCheckBox hexSend, hexRecv, addEndCode;
     private final JBCheckBox autoSend;
     private final JBTextField intervalField;
     private Timer timer;
@@ -163,6 +164,7 @@ public class SerialTerminalPanel {
 
         hexSend = new JBCheckBox("HEX 发");
         hexRecv = new JBCheckBox("HEX 收");
+        addEndCode = new JBCheckBox("结束符");
         autoSend = new JBCheckBox("自动发");
         intervalField = new JBTextField(5);
         intervalField.setText("1000");
@@ -182,6 +184,7 @@ public class SerialTerminalPanel {
 
         op.add(hexSend);
         op.add(hexRecv);
+        op.add(addEndCode);
         op.add(autoSend);
         op.add(intervalField);
         op.add(clearBtn);
@@ -312,6 +315,10 @@ public class SerialTerminalPanel {
             return;
         }
         append("<- " + (hexSend.isSelected() ? toHex(d) : t) + "\n", JBColor.BLUE);
+        if (addEndCode.isSelected()) {
+            byte[] endCode = new byte[]{0x0D, 0x0A};
+            d = ArrayUtils.addAll(d, endCode);
+        }
         port.writeBytes(d, d.length);
     }
 

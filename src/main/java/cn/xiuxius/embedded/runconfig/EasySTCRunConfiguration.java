@@ -1,5 +1,5 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package cn.xiuxius.embedded;
+package cn.xiuxius.embedded.runconfig;
 
 import com.intellij.execution.ExecutionException;
 import com.intellij.execution.Executor;
@@ -18,91 +18,75 @@ import java.io.File;
 
 public class EasySTCRunConfiguration extends RunConfigurationBase<EasySTCRunConfigurationOptions> {
 
-
-  public Action getAction() {
-    try {
-      return Action.valueOf(getOptions().getAction());
-    } catch (IllegalArgumentException e) {
-      return Action.BUILD;
-    }
-  }
-
-  public void setAction(Action action) {
-    getOptions().setAction(action.name());
-  }
-
   protected EasySTCRunConfiguration(Project project,
                                     ConfigurationFactory factory,
                                     String name) {
     super(project, factory, name);
   }
 
-  @NotNull
+  public EasySTCTask getTask() {
+    return getOptions().getTask();
+  }
+
+  public void setTask(EasySTCTask task) {
+    getOptions().setTask(task);
+  }
+
   @Override
-  protected EasySTCRunConfigurationOptions getOptions() {
+  protected @NotNull EasySTCRunConfigurationOptions getOptions() {
     return (EasySTCRunConfigurationOptions) super.getOptions();
   }
 
-
-  @NotNull
   @Override
-  public SettingsEditor<? extends RunConfiguration> getConfigurationEditor() {
+  public @NotNull SettingsEditor<? extends RunConfiguration> getConfigurationEditor() {
     return new EasySTCSettingsEditor();
   }
 
-  @Nullable
   @Override
-  public RunProfileState getState(@NotNull Executor executor, @NotNull ExecutionEnvironment environment) {
+  public @Nullable RunProfileState getState(@NotNull Executor executor, @NotNull ExecutionEnvironment environment) {
     return new CommandLineState(environment) {
+      @Override
       protected @NotNull ProcessHandler startProcess() throws ExecutionException {
         String easyStcHome = System.getenv("EASY_STC_HOME");
         if (easyStcHome == null || easyStcHome.isBlank()) {
-          throw new ExecutionException("EasySTC_HOME environment variable is not set.");
+          throw new ExecutionException("EASY_STC_HOME environment variable is not set.");
         }
 
         File exeFile = new File(easyStcHome, "easystc.exe");
         if (!exeFile.exists()) {
-          throw new ExecutionException("Cannot find easystc.exe in EasySTC_HOME.");
+          throw new ExecutionException("Cannot find easystc.exe in EASY_STC_HOME.");
         }
 
         GeneralCommandLine commandLine = new GeneralCommandLine();
         commandLine.setExePath(exeFile.getAbsolutePath());
-        switch (getAction()) {
-          case RUN -> {
-            commandLine.addParameters(getAction().getCommand());
-            if (getOptions().isBuildClean()) {
-              commandLine.addParameter("-c");
-            }
-            commandLine.addParameter("-all");
+        EasySTCTask task = getTask();
+
+        switch (task) {
+          case RUN, BUILD -> {
+            commandLine.addParameters(task.getCommand());
+            if (getOptions().isBuildClean()) commandLine.addParameter("-c");
           }
-          case BUILD -> {
-            commandLine.addParameters(getAction().getCommand());
-            if (getOptions().isBuildClean()) {
-              commandLine.addParameter("-c");
-            }
-            commandLine.addParameter("-b");
-          }
-          case FLUSH -> {
-            commandLine.addParameter(getAction().getCommand());
-            if (getOptions().getFlushPort() != null && !getOptions().getFlushPort().isEmpty()) {
-              commandLine.addParameter("-t");
+            case FLASH -> {
+            commandLine.addParameter(task.getCommand());
+            if (!getOptions().getFlushPort().isBlank()) {
+              commandLine.addParameter("-port");
               commandLine.addParameter(getOptions().getFlushPort());
             }
           }
+          case ADV_FLASH -> {
+            commandLine.addParameter(task.getCommand());
+            // Future: Add advanced options here
+          }
           case CLEAN -> {
-            commandLine.addParameter(getAction().getCommand());
+            commandLine.addParameter(task.getCommand());
           }
         }
 
         commandLine.setWorkDirectory(getProject().getBasePath());
-
-        OSProcessHandler handler = ProcessHandlerFactory.getInstance()
-                .createColoredProcessHandler(commandLine);
+        OSProcessHandler handler = ProcessHandlerFactory.getInstance().createColoredProcessHandler(commandLine);
         ProcessTerminatedListener.attach(handler);
         return handler;
       }
-
     };
   }
-
 }

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "cn.xiuxius.embedded"
-version = "1.0.1"
+version = "1.0.2"
 
 repositories {
     mavenCentral()
@@ -20,6 +20,8 @@ dependencies {
         bundledPlugin("com.intellij.clion")
     }
     implementation("com.fazecast:jSerialComm:2.11.0")
+    annotationProcessor("org.projectlombok:lombok:1.18.32")
+    compileOnly("org.projectlombok:lombok:1.18.26")
 }
 
 intellijPlatform {
